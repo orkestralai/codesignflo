@@ -73,6 +73,9 @@ async function prerender(out, service) {
         .replace(/<meta name="twitter:description" content="[^"]*" \/>/, () => `<meta name="twitter:description" content="${attr(description)}" />`);
     if (extraHead) html = html.replace("</head>", () => `${extraHead}\n  </head>`);
     if (!html.includes(body)) throw new Error("index.html has no <main id=\"app\"> to prerender into");
+    const said = /<meta name="description" content="([^"]*)"/.exec(html)?.[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&") ?? "";
+    if (said.length < 25 || said.length > 160)
+      throw new Error(`${path}: its description is ${said.length} characters; search engines want 25 to 160 ("${said.slice(0, 60)}…")`);
     return html;
   };
   const landing = m.landingHtml({
@@ -85,9 +88,12 @@ async function prerender(out, service) {
   });
   const title = /<title>([^<]*)<\/title>/.exec(shell)?.[1] ?? "CoDesignFlo";
   writeFileSync(`${out}/index.html`, page(landing, title, "/", "", faqJsonLd(landing)));
-  for (const p of m.LEGAL_PAGES) writeFileSync(`${out}/${p}.html`, page(m.legalHtml(p), `${m.LEGAL_TITLES[p]} — CoDesignFlo`, `/${p}`));
+  // Each legal page's own summary (they said the home page's).
+  const legalDescriptions = {"privacy": "How CoDesignFlo handles your data: what we collect, why, who receives it, how long we keep it, and your rights.", "terms": "The terms for using CoDesignFlo: the hosted service, the Figma plugin, the CLI, designer seats and billing.", "impressum": "Legal notice for CoDesignFlo, operated by OrkestralAI UG (haftungsbeschränkt), Berlin, Germany.", "cookies": "Which cookies and browser storage CoDesignFlo uses, what each one is for, and how to change your choice.", "security": "How CoDesignFlo protects your code and designs, and how to report a security issue."};
+  for (const p of m.LEGAL_PAGES)
+    writeFileSync(`${out}/${p}.html`, page(m.legalHtml(p), `${m.LEGAL_TITLES[p]} — CoDesignFlo`, `/${p}`, legalDescriptions[p]));
   const compareDescription =
-    "How CoDesignFlo compares with story.to.design, Figma's MCP server and code layers, Anima and Builder.io: Figma kept current from the code, designers' edits sent as changes, and a check against the design.";
+    "CoDesignFlo next to story.to.design, Figma's MCP, Anima and Builder.io: Figma kept current from the code, edits sent as changes, a check against the design.";
   writeFileSync(`${out}/compare.html`, page(m.compareHtml(), `${m.COMPARE_TITLE} — CoDesignFlo`, "/compare", compareDescription));
   const docs = m.docPages({ mcpUrl });
   mkdirSync(`${out}/docs`, { recursive: true });
