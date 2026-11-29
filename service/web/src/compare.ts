@@ -2,8 +2,7 @@
 // at build time like the legal pages. Every claim about another product comes from that product's own public
 // pages (linked under the table) and says when it was checked; their prices aren't repeated here (they change,
 // and third-party listings disagree): each column links to the product instead.
-import { footerHtml, page } from "./legal.ts";
-import { logoSvg } from "./logo.ts";
+import { footerHtml, page, siteHeaderHtml } from "./legal.ts";
 import { FREE_SENDS, SEAT_EUR } from "./pricing.ts";
 
 export const COMPARE_TITLE = "How CoDesignFlo compares";
@@ -93,35 +92,42 @@ function table(): string {
   return `<div class="lp-table"><table>${head}${rows}</table></div>`;
 }
 
+const sources = () =>
+  SOURCES.map(([t, u]) => `<a href="${u}" target="_blank" rel="noreferrer">${t}</a>`).join(" · ");
+
 function body(): string {
-  return `<p>Each of these tools does part of the job well. What CoDesignFlo adds is the loop: Figma redrawn from the real app on every commit, the designer's edits sent to your coding agent as exact changes, and a check that closes the request only when the code matches.</p>
+  return `<p class="lp-compare-lede">Each of these tools does part of the job well. What CoDesignFlo adds is the loop: Figma redrawn from the real app on every commit, the designer's edits sent to your coding agent as exact changes, and a check that closes the request only when the code matches.</p>
     ${table()}
-    <p class="lp-muted">About the other products: from their own public pages (below), checked ${CHECKED}. Products change fast; if something here is out of date, tell us at <a href="mailto:contact@orkestralai.com">contact@orkestralai.com</a> and we'll fix it.</p>
-    <h2>When another tool fits better</h2>
-    <ul>
-      <li><b>story.to.design</b>: you want your Storybook in Figma as components, updated when you choose to, and no loop back to code.</li>
-      <li><b>Figma's MCP server and code layers</b>: your team works on the canvas with Figma's own agent tools. CoDesignFlo runs beside Figma's MCP: it adds the mirror of the shipped app, the change list and the check.</li>
-      <li><b>Anima or Builder.io</b>: you're generating new code from designs, or want designers to edit in a visual editor outside Figma.</li>
-    </ul>
-    <h2>What CoDesignFlo needs</h2>
-    <ul>
-      <li>A React app with Storybook (React is what we've tested most).</li>
-      <li>The Figma desktop app, with the CoDesignFlo plugin.</li>
-      <li>A coding agent that supports remote MCP servers, or the CLI.</li>
-    </ul>
-    <p><a class="lp-button" href="#/">See how it works</a> <a class="lp-button lp-outline" href="#/docs/overview">Read the docs</a></p>
-    <h2>Sources</h2>
-    <ul>${SOURCES.map(([t, u]) => `<li><a href="${u}" target="_blank" rel="noreferrer">${t}</a></li>`).join("")}</ul>`;
+    <p class="lp-muted lp-compare-note">About the other products: from their own public pages, checked ${CHECKED}. Products change fast; if something here is out of date, tell us at <a href="mailto:contact@orkestralai.com">contact@orkestralai.com</a> and we'll fix it.</p>
+
+    <div class="lp-compare-post">
+    <h2>Two halves of one loop</h2>
+    <p>When developers build with coding agents, the work between design and code runs in two directions. The app has to get into Figma, so designers review what actually shipped. And the designer's changes have to get back into the code, without being lost on the way. Most tools pick one direction and do it well. The difference shows when a team needs both, every day, on the same components.</p>
+
+    <h2>Getting the app into Figma</h2>
+    <p>story.to.design is the closest to CoDesignFlo on this side. It turns Storybook stories into real Figma components, with variants read from the stories' args. When Storybook changes, it lets you know, and you update Figma in a click. If what you want is a component library in Figma that you refresh when you choose, it does that job.</p>
+    <p>Figma's own "code to canvas" takes a different route: an agent captures the running UI as standard Figma layers, bound to variables where the file has a library. It's a quick way to get a screen into Figma, as it is at that moment.</p>
+    <p>CoDesignFlo keeps Figma current instead of taking snapshots. Every commit redraws a page called Live, with components, variants, auto layout, design tokens as variables, and full pages built from those components. A branch shows beside Live before it's merged, so it can be reviewed before it ships. Nobody has to remember to update the file, which is usually the part that stops happening.</p>
+
+    <h2>Getting the designer's changes into code</h2>
+    <p>On this side, Figma's MCP server, Anima and Builder.io all help an agent turn a design into code. The agent reads the frame as it is now, together with context like variables and component mappings, and works out what to build. That works well for something new.</p>
+    <p>For a change to something that already exists, the agent has to work out what the designer changed, and it can rewrite parts nobody touched. Because CoDesignFlo's Figma file is generated from the code, it knows exactly what the designer started from, so it sends only the difference: this padding, this colour as a token, this layer. Then each sync checks the code against the design, and the request closes when they match. We haven't found that check in the other tools: Figma's MCP gives the agent screenshots to look at, and Builder.io's review agents look at style, accessibility, security and performance.</p>
+
+    <h2>When another tool is the better choice</h2>
+    <p>If you mainly want your Storybook in Figma as a library, refreshed on your schedule, and no loop back to code, story.to.design is simpler. If your team works on the canvas with Figma's own agent tools, that's a natural setup, and CoDesignFlo can run beside Figma's MCP server: it adds the mirror of the shipped app, the change list and the check. And if you're generating new code from designs, or want designers to edit in a visual editor outside Figma, Anima and Builder.io are built for that.</p>
+
+    <h2>What you need to use CoDesignFlo</h2>
+    <p>Your app's components in Storybook, since that's what Live is drawn from; the Figma desktop app with the CoDesignFlo plugin; and a coding agent that supports remote MCP servers (Claude Code, Cursor, Codex, Gemini CLI and others), or the CLI. Developers don't pay; designers send their first ${FREE_SENDS} designs free, then a seat is €${SEAT_EUR} a month. On your own server it's free.</p>
+    <p>The quickest way to judge is to try it: the Figma plugin has a demo with a sample app and a simulated developer, and shows the whole loop in a couple of minutes. Start from <a href="#/">how it works</a>, or read the <a href="#/docs/overview">docs</a>.</p>
+
+    <p class="lp-muted lp-compare-sources">Sources: ${sources()}.</p>
+    </div>`;
 }
 
 /** The comparison page, with the landing page's header and footer. */
 export function compareHtml(): string {
   return `<div class="lp">
-  <header class="lp-top">
-    <a href="#/" class="lp-brand">${logoSvg(26)}CoDesignFlo</a>
-    <span class="grow"></span>
-    <a href="#/signin" class="lp-button lp-small">Sign in</a>
-  </header>
+  ${siteHeaderHtml()}
   <div class="lp-compare">${page("Compare", "How CoDesignFlo", "compares", body())}</div>
   ${footerHtml()}
 </div>`;

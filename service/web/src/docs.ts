@@ -967,8 +967,11 @@ export function docHtml(slug: string, ctx: DocCtx): string {
     <a href="#/" class="dx-brand">CoDesignFlo</a><a href="#/docs/overview" class="dx-brand-docs">Docs</a>
     <div class="dx-search"><input type="search" placeholder="Search the docs" aria-label="Search the docs" data-dx-search><div class="dx-results" hidden data-dx-results></div></div>
     <span class="dx-grow"></span>
-    <a href="#/" class="dx-toplink">Home</a>
-    <a href="#/signin" class="dx-btn">Open the app</a>
+    <a href="#/" data-scroll="how" class="dx-toplink">How it works</a>
+    <a href="#/" data-scroll="pricing" class="dx-toplink">Pricing</a>
+    <a href="/compare" class="dx-toplink">Compare</a>
+    <a href="https://github.com/orkestralai/codesignflo" target="_blank" rel="noopener" class="dx-toplink">GitHub</a>
+    <a href="#/signin" class="dx-btn">Sign in</a>
   </header>
   <div class="dx-body">
     <nav class="dx-side" data-dx-side>${GROUPS.map(

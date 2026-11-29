@@ -18,6 +18,27 @@ const CONTACT = "contact@orkestralai.com";
 const UPDATED = "Last updated: November 28th, 2026";
 const mail = `<a href="mailto:${CONTACT}">${CONTACT}</a>`;
 
+/** The public site's GitHub repository (the header's GitHub link). */
+export const REPO_URL = "https://github.com/orkestralai/codesignflo";
+
+/**
+ * The header of every public page (landing, comparison, legal): the same brand and links everywhere. The section
+ * links (data-scroll) scroll on the landing page and, from another page, open it at that section.
+ */
+export function siteHeaderHtml(): string {
+  return `<header class="lp-top">
+    <a href="#/" class="lp-brand">${logoSvg(26)}CoDesignFlo</a>
+    <span class="grow"></span>
+    <a href="#how" data-scroll="how" class="lp-nav">How it works</a>
+    <a href="#selfhost" data-scroll="selfhost" class="lp-nav lp-nav-wide">Self-host</a>
+    <a href="#start" data-scroll="start" class="lp-nav">Get started</a>
+    <a href="#pricing" data-scroll="pricing" class="lp-nav">Pricing</a>
+    <a href="${REPO_URL}" target="_blank" rel="noopener" class="lp-nav lp-nav-wide">GitHub</a>
+    <a href="#/docs/designers" class="lp-nav">Docs</a>
+    <a href="#/signin" class="lp-button lp-small">Sign in</a>
+  </header>`;
+}
+
 export function footerHtml(): string {
   return `<footer class="lp-footer">
   <div class="lp-container lp-footer-grid">
@@ -329,11 +350,7 @@ function impressum(): string {
 export function legalHtml(which: LegalPage): string {
   const body = which === "privacy" ? privacy() : which === "terms" ? terms() : which === "cookies" ? cookies() : which === "security" ? security() : impressum();
   return `<div class="lp">
-  <header class="lp-top">
-    <a href="#/" class="lp-brand">${logoSvg(26)}CoDesignFlo</a>
-    <span class="grow"></span>
-    <a href="#/signin" class="lp-button lp-small">Sign in</a>
-  </header>
+  ${siteHeaderHtml()}
   ${body}
   ${footerHtml()}
 </div>`;

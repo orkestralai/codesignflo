@@ -1112,6 +1112,8 @@ let docClickWired = false;
 function docPage(slug: string, sec = "") {
   const ctx = { mcpUrl: MCP_URL };
   show(docHtml(slug, ctx));
+  // The top bar's links to the landing page's sections (How it works, Pricing).
+  wireScroll();
   document.title = `${docTitle(slug)} — CoDesignFlo docs`;
   const goSec = (id: string, smooth = true) => {
     document.getElementById(id)?.scrollIntoView({ behavior: smooth ? "smooth" : "auto" });

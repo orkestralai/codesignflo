@@ -4,14 +4,13 @@
 // outlined cards, light bands with one dark one, and a dark product preview.
 
 import { FREE_SENDS, LAUNCH, launchOn, SEAT_EUR, VAT_NOTE } from "./pricing.ts";
-import { footerHtml } from "./legal.ts";
+import { footerHtml, REPO_URL, siteHeaderHtml } from "./legal.ts";
 import { logoSvg } from "./logo.ts";
 
 /**
  * The open-source repository, once it's public: the page links to it (and to its self-hosting guide). Empty until
  * then: the page describes self-hosting without links.
  */
-const REPO_URL = "https://github.com/orkestralai/codesignflo";
 /** CoDesignFlo's Discord: questions, feedback, feature requests (the FAQ's banner). */
 const DISCORD_URL = "https://discord.gg/6HSu3tywW";
 const repoLink = (path: string, label: string) =>
@@ -107,17 +106,7 @@ export function landingHtml(c: LandingConfig): string {
   const names = methods.map((m) => ({ figma: "Figma", google: "Google", github: "GitHub", email: "a link by email" })[m]);
   const signInWith = names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
   return `<div class="lp">
-  <header class="lp-top">
-    <a href="#/" class="lp-brand">${logoSvg(26)}CoDesignFlo</a>
-    <span class="grow"></span>
-    <a href="#how" data-scroll="how" class="lp-nav">How it works</a>
-    <a href="#selfhost" data-scroll="selfhost" class="lp-nav lp-nav-wide">Self-host</a>
-    <a href="#start" data-scroll="start" class="lp-nav">Get started</a>
-    <a href="#pricing" data-scroll="pricing" class="lp-nav">Pricing</a>
-    ${REPO_URL ? `<a href="${REPO_URL}" target="_blank" rel="noopener" class="lp-nav lp-nav-wide">GitHub</a>` : ""}
-    <a href="#/docs/designers" class="lp-nav">Docs</a>
-    <a href="#/signin" class="lp-button lp-small">Sign in</a>
-  </header>
+  ${siteHeaderHtml()}
 
   <section class="lp-hero lp-white">
     <div class="lp-container">
@@ -294,7 +283,8 @@ export function landingHtml(c: LandingConfig): string {
         <a class="lp-refer-terms" href="/terms">Terms</a>
       </div>
       <p class="lp-vat">${VAT_NOTE}</p>
-      <p class="lp-vat">Prices are for the hosted service. On your own server, CoDesignFlo is free: no seats, no limits. <a href="#selfhost" data-scroll="selfhost">Self-hosting</a> · <a href="/compare">How it compares</a></p>
+      <p class="lp-vat">Prices are for the hosted service. On your own server, CoDesignFlo is free: no seats, no limits. <a href="#selfhost" data-scroll="selfhost">Self-hosting</a></p>
+      <p class="lp-compare-cta"><a href="/compare">How CoDesignFlo compares with story.to.design, Figma, Anima and Builder.io →</a></p>
     </div>
   </section>
 
