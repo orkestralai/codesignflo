@@ -158,6 +158,9 @@ writeFileSync(
         { handle: "filesystem" },
         // The legal pages, written out at build time (readable without JavaScript).
         { src: "^/(privacy|terms|impressum|cookies|security|compare)/?$", dest: "/$1.html" },
+        // The docs, one page per address.
+        { src: "^/docs/?$", dest: "/docs/overview.html" },
+        { src: "^/docs/([a-z0-9-]+)/?$", dest: "/docs/$1.html" },
         { src: "^/(?!mcp|api/|\\.well-known/).*$", dest: "/index.html" },
       ],
       crons: [{ path: "/api/notify", schedule: "0 8 * * *" }],

@@ -437,7 +437,7 @@ ${h2("monorepos", "Monorepos")}
       {
         slug: "connect",
         title: "Connecting your agent",
-        summary: "Add CoDesignFlo's MCP server to Claude Code, Cursor, VS Code, Codex, Gemini CLI or Windsurf.",
+        summary: "Add CoDesignFlo's MCP server to Claude Code, Cursor, VS Code, Codex, Gemini CLI, Windsurf or Cline.",
         body: (x) => {
           const list = agents(x.mcpUrl);
           return `
@@ -942,6 +942,10 @@ ${h2("several-files", "Several Figma files for one app?")}<p>A project has one f
 const PAGES = GROUPS.flatMap((g) => g.pages.map((p) => ({ ...p, group: g.title })));
 export const DOC_SLUGS = PAGES.map((p) => p.slug);
 export const docTitle = (slug: string) => PAGES.find((p) => p.slug === slug)?.title ?? "Docs";
+
+/** Every page's title, group, summary and body (HTML): what the build writes out for search engines and llms.txt. */
+export const docPages = (ctx: DocCtx) =>
+  PAGES.map((p) => ({ slug: p.slug, title: p.title, group: p.group, summary: p.summary, html: p.body(ctx) }));
 
 /** Headings of a rendered page body, for "On this page" and search. */
 const headings = (body: string) => [...body.matchAll(/<h2 id="([^"]+)">.*?<\/a>(.*?)<\/h2>/g)].map((m) => [m[1]!, m[2]!.replace(/<[^>]+>/g, "")] as const);

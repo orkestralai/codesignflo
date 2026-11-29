@@ -37,8 +37,17 @@
         "description": "Keeps a Figma copy of your app in step with the code, and turns designers' changes into instructions coding agents build.",
         "applicationCategory": "DesignApplication",
         "operatingSystem": "Figma, macOS, Windows, Linux",
-        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR", "description": "Free for developers; designers after a 7-day free trial" },
-        "publisher": { "@type": "Organization", "name": "OrkestralAI", "url": "https://codesignflo.com/" }
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR", "description": "Free for developers. Each designer sends their first 5 designs to dev free, then a seat is €25 a month (VAT included). Free when self-hosted." },
+        "isAccessibleForFree": true,
+        "license": "https://opensource.org/licenses/MIT",
+        "codeRepository": "https://github.com/orkestralai/codesignflo",
+        "sameAs": ["https://github.com/orkestralai/codesignflo"],
+        "publisher": {
+          "@type": "Organization",
+          "name": "OrkestralAI",
+          "url": "https://orkestralai.com",
+          "sameAs": ["https://x.com/orkestralai", "https://linkedin.com/company/orkestral-ai", "https://github.com/orkestralai"]
+        }
       }
     </script>
     <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -513,17 +522,17 @@
   </head>
   <body>
     <script>
-      // The page is written out at build time (the landing page, or a legal page): someone signed in, or opening
+      // The page is written out at build time (the landing page, the comparison, a legal or docs page): someone signed in, or opening
       // another page of the app (#/docs, #/p/…, a sign-in code), doesn't see it flash before the app draws theirs.
       try {
         var h = location.hash, q = location.search;
         var signedIn = Object.keys(localStorage).some(function (k) { return k.indexOf("sb-") === 0 && /-auth-token$/.test(k); });
-        var legal = /^\/(privacy|terms|impressum|cookies|security)(\.html|\/)?$/.test(location.pathname);
+        var legal = /^\/(privacy|terms|impressum|cookies|security|compare|docs\/[a-z0-9-]+)(\.html|\/)?$/.test(location.pathname);
         if (!legal && ((h.indexOf("#/") === 0 && h !== "#/") || /[?&](code|mcp)=/.test(q) || signedIn))
           document.documentElement.classList.add("app-only");
       } catch (e) {}
     </script>
-    <style>html.app-only #app > .lp[data-prerendered] { visibility: hidden; }</style>
+    <style>html.app-only #app > [data-prerendered] { visibility: hidden; }</style>
     <main id="app"><p class="narrow">Loading…</p></main>
     <script type="module" src="/app.js"></script>
   </body>

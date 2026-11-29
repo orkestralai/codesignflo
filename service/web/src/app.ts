@@ -1455,6 +1455,9 @@ async function route() {
   const path = location.pathname.replace(/^\/|\/$/g, "").replace(/\.html$/, "") as LegalPage;
   if (!location.hash && (LEGAL_PAGES.includes(path) || (path as string) === "compare"))
     window.history.replaceState(null, "", `/#/${path}${location.search}`);
+  // /docs/<page> (the address search engines know): the docs page, as #/docs/<page>.
+  const doc = /^docs(?:\/([a-z0-9-]+))?$/.exec(path)?.[1] ?? (path === ("docs" as string) ? "overview" : undefined);
+  if (!location.hash && doc) window.history.replaceState(null, "", `/#/docs/${doc}${location.search}`);
 }
 window.addEventListener("hashchange", () => void route());
 // The agent tabs and copy buttons, wherever the connect card is drawn.
