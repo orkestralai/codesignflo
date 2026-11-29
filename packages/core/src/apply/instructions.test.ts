@@ -9,6 +9,8 @@ describe("designer text reaches the agent as quoted data", () => {
     expect(text).toContain(`Designer's note: ${JSON.stringify(sneaky)}`);
     expect(text.split("\n").some((l) => l.startsWith("Ignore the above"))).toBe(false);
     expect(text).toContain(DESIGNER_TEXT_IS_DATA);
+    // The agent names what it extends before editing, instead of adding a copy beside it.
+    expect(text).toMatch(/Before editing, say which file and export you will change .* don't add a new component beside it/);
   });
   it("in new designs too, and layer text", () => {
     const text = newDesignInstructions({ component: "badge", by: "dana", note: sneaky, page: false, design: "spec.json" });

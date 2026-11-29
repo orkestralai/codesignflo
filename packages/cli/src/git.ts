@@ -71,6 +71,38 @@ export function dirtyFiles(): string[] {
 export const dirty = () => dirtyFiles().length > 0;
 
 /**
+ * Files added in this folder (the app) since a moment: in commits since then, staged, or new and untracked.
+ * Paths relative to the app's folder, CoDesignFlo's own folder aside.
+ */
+export function addedFilesSince(since: string): string[] {
+  const lines = (args: string[]) => {
+    try {
+      return git(args).split("\n").filter(Boolean);
+    } catch {
+      return [];
+    }
+  };
+  const here = ["--", ".", ":(exclude).codesignflo", ":(exclude).codesignloop"];
+  return [
+    ...new Set([
+      ...lines([
+        "-c",
+        "core.quotepath=off",
+        "log",
+        `--since=${since}`,
+        "--diff-filter=A",
+        "--name-only",
+        "--format=",
+        "--relative",
+        ...here,
+      ]),
+      ...lines(["-c", "core.quotepath=off", "diff", "--cached", "--diff-filter=A", "--name-only", "--relative", ...here]),
+      ...lines(["-c", "core.quotepath=off", "ls-files", "--others", "--exclude-standard", ...here]),
+    ]),
+  ].sort();
+}
+
+/**
  * Files that can't change what Storybook draws: notes and docs, scripts, tests, CI — work in progress in
  * them doesn't stop a Live update (a doc and a script being edited held one back). More in config "liveIgnore".
  */

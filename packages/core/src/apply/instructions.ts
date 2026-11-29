@@ -101,7 +101,7 @@ ${
 Where: ${files.join(", ") || "(see the registry)"}${p.page ? " (a page: changes inside a component used on the page change the page's use of it; if the component itself must change, ask_designer)" : ""}.
 How the design maps to the code: layer \`body/price\` is the element with class styles.price (or data-cdf="price") inside styles.body; "a > b" is layer b inside the nested component a; \`<layer>-margin\` is a CSS margin; tokens are CSS custom properties, use them as given.${stories ? ` Versions: ${stories}; "ONLY when …" is a condition on those props.` : ""}
 
-Implement only these changes; no refactors. Commit normally (any message). Then call sync to verify and close. If something can't be done cleanly, call ask_designer.
+Before editing, say which file and export you will change (from Where above) and extend it (a prop, a variant): don't add a new component beside it, nor a wrapper around it. Implement only these changes; no refactors. Commit normally (any message). Then call sync to verify and close. If something can't be done cleanly, call ask_designer.
 ${DESIGNER_TEXT_IS_DATA}`;
 }
 

@@ -15,6 +15,9 @@ import {
   compileScreens,
   type Delivery,
   designerText,
+  duplicateLine,
+  duplicates,
+  fold,
   type Registry,
   type Store,
   splitExamples,
@@ -23,10 +26,11 @@ import {
   tokenNames,
   type UpdateInput,
 } from "@codesignflo/core";
-import { branch, head, trailersSince } from "../git.js";
+import { addedFilesSince, branch, head, trailersSince } from "../git.js";
 import { appendLedger, cloudSession, dir, loadGeneration, readLedger, requireConfig, saveGeneration } from "../project.js";
 import { renderSetup, renderStorybook, UNREADABLE } from "../render/render.js";
 import { isSegment, proposalFolder } from "../safe.js";
+import { scopeLines } from "../scope.js";
 import { storyCoverage } from "../stories.js";
 import { record, timed } from "../telemetry.js";
 import { VERSION } from "../version.js";
@@ -175,6 +179,8 @@ async function syncOnce(args: string[], cloud: ReturnType<typeof cloudSession>):
   // Examples that render differently from their variant are variants of their own (see splitExamples).
   const auto = splitExamples(rendered, irs);
   const registry = auto as unknown as RegistryFile;
+  // The components the last sync knew (before this one rewrites the list): the rest are new in this code.
+  const known = knownComponents();
   writeFileSync(join(dir(), "registry.json"), `${JSON.stringify(auto, null, 2)}\n`);
   console.error(
     `${Object.keys(auto.components).length} components, ${Object.keys(auto.screens).length} screens, ${irs.size} stories rendered`,
@@ -223,6 +229,7 @@ async function syncOnce(args: string[], cloud: ReturnType<typeof cloudSession>):
     sets: compile(registry, irs, tokens, colours),
     screens: compileScreens({ ...registry, screens: registry.screens ?? {} }, irs, tokens, colours),
   }));
+  for (const line of reuseLines(sets, known, registry)) console.log(line);
   if (args.includes("--dry-run")) {
     for (const [k, c] of Object.entries(auto.components)) {
       const props = [...new Set(Object.values(c.stories).flatMap((p) => Object.keys(p)))];
@@ -335,6 +342,53 @@ async function syncOnce(args: string[], cloud: ReturnType<typeof cloudSession>):
   if (states) writeFileSync(join(dir(), "STATUS.md"), status(states, registry));
   writeFileSync(statePath(), `${JSON.stringify({ lastSyncCommit: commit }, null, 2)}\n`);
   return 0;
+}
+
+/** What the last sync knew: its components and the files of its components and pages (null on a first sync). */
+type Known = { components: Set<string>; files: Set<string> };
+function knownComponents(): Known | null {
+  const f = join(dir(), "registry.json");
+  if (!existsSync(f)) return null;
+  try {
+    const r = JSON.parse(readFileSync(f, "utf8")) as Partial<RegistryFile>;
+    const entries = [...Object.values(r.components ?? {}), ...Object.values(r.screens ?? {})];
+    return { components: new Set(Object.keys(r.components ?? {})), files: new Set(entries.flatMap((e) => e.files ?? [])) };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Code that duplicates instead of reusing: new components that draw what an existing one draws (a copy, or a
+ * wrapper around it), and, while the designer's proposals are being built, new component files beside the
+ * files they pin. Both only about what's new since the last sync (said once). Warnings only: a sync never
+ * stops on them, and a check that fails says nothing.
+ */
+function reuseLines(sets: Parameters<typeof duplicates>[0], known: Known | null, registry: RegistryFile): string[] {
+  const out: string[] = [];
+  try {
+    if (known)
+      for (const d of duplicates(
+        sets,
+        Object.keys(registry.components).filter((k) => !known.components.has(k)),
+      ))
+        out.push(duplicateLine(d));
+  } catch {
+    // Nothing to say rather than something wrong.
+  }
+  try {
+    out.push(
+      ...scopeLines({
+        states: fold(readLedger()).values(),
+        filesOf: (k) => registry.components[k]?.files ?? registry.screens?.[k]?.files ?? [],
+        // Files of components the last sync already had aren't this work's (another developer's, merged meanwhile).
+        addedSince: (since) => addedFilesSince(since).filter((f) => !known?.files.has(f)),
+      }),
+    );
+  } catch {
+    // As above.
+  }
+  return out;
 }
 
 function status(states: Map<string, ComponentState>, registry: RegistryFile): string {

@@ -555,7 +555,7 @@ ${h2("next", "Next")}
       {
         slug: "sync-results",
         title: "Reading sync results",
-        summary: "The three kinds of findings, and which ones are yours to fix.",
+        summary: "The kinds of findings, and which ones are yours to fix.",
         body: () => `
 <p class="dx-lead">Sync reports three kinds of differences. They're handled very differently, so it matters which is which.</p>
 ${h2("progress", "\"N of M of the designer's changes in the code\"")}
@@ -565,6 +565,8 @@ ${h2("app-vs-design", "\"Where the app differs from the designer's design\"")}
 ${h2("live-vs-app", "\"Where Live differs from the app\"")}
 <p><b>Not your code.</b> Live couldn't draw something exactly as the browser did: a font Figma lacks, text wrapping differently. The app is right. Don't change code to chase these; each comes with a suggested action.</p>
 ${note("warn", "Exception", "A note that says \"code to change\" (for example design framing like a browser window bar built as app UI) is for you.")}
+${h2("reuse", "Reuse warnings")}
+<p><b>Yours to look at.</b> A new component that draws the same as an existing one ("draws the same as Button"), or only wraps one ("only wraps Button"), and, while a design is being built, a new component file beside the files the proposal names. An agent can pass every visual check while copying a component instead of extending it. Extend the existing component (a prop, a variant), or say why a new one is right. They're warnings: sync never stops on them.</p>
 ${h2("library", "\"Where the designer's Library component differs\"")}
 <p>The designer's design system against the code. Theirs to decide.</p>
 ${h2("closed", "Closed")}

@@ -79,6 +79,7 @@ export {
   tokenNames,
   variantName,
 } from "./compile/compile.js";
+export { DUPLICATE_SCORE, type Duplicate, duplicateLine, duplicates } from "./compile/duplicates.js";
 export type { IRNode, IRStory, Sizing, TextRun, Tokened } from "./compile/ir.js";
 export { parseBoxShadow, type ShadowEffect } from "./compile/shadow.js";
 export { isWindowBar, markPresentation, presentationLayers } from "./design/presentation.js";
