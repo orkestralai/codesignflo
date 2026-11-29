@@ -43,12 +43,29 @@ export type ServerConfig = Config & {
    * never run), and emails only when SMTP is set up.
    */
   selfhost?: boolean;
+  /**
+   * Answer at whichever of the deployment's addresses a request came to (Vercel: codesignflo.com and the
+   * vercel.app address reach the same deployment). MCP clients check that the sign-in metadata names the
+   * address they connected to, so one fixed base breaks every client on the other address.
+   */
+  baseFromRequest?: boolean;
 };
+
+/** A request's own https origin (Vercel passes the address the client used), or null when it isn't a plain host. */
+export function requestBase(req: IncomingMessage): string | null {
+  const raw = req.headers["x-forwarded-host"] ?? req.headers.host;
+  const host = (Array.isArray(raw) ? raw[0] : raw)?.split(",")[0]?.trim().toLowerCase();
+  return host && /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(host) ? `https://${host}` : null;
+}
 
 /** What a billing address answers on a self-hosted box. */
 const NO_BILLING = { error: "not_available", message: "billing is not available in self-hosted mode" };
 
 export async function handle(cfg: ServerConfig, req: IncomingMessage, res: ServerResponse) {
+  if (cfg.baseFromRequest) {
+    const base = requestBase(req);
+    if (base && base !== cfg.base) cfg = { ...cfg, base };
+  }
   const url = new URL(req.url ?? "/", cfg.base);
   const path = url.pathname.replace(/\/$/, "") || "/";
   res.setHeader("access-control-allow-origin", "*");
@@ -56,7 +73,7 @@ export async function handle(cfg: ServerConfig, req: IncomingMessage, res: Serve
   res.setHeader("access-control-expose-headers", "www-authenticate, mcp-session-id");
   res.setHeader("x-content-type-options", "nosniff");
   if (req.method === "OPTIONS") return void res.writeHead(204).end();
-  const json = (body: unknown) => void res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(body));
+  const json = (body: unknown) => void res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
 
   if (path.startsWith("/.well-known/oauth-protected-resource")) return json(protectedResource(cfg));
   if (path.startsWith("/.well-known/oauth-authorization-server") || path.startsWith("/.well-known/openid-configuration"))
@@ -129,7 +146,7 @@ export async function handle(cfg: ServerConfig, req: IncomingMessage, res: Serve
 
   if (path === "/mcp") {
     const bearer = /^Bearer (.+)$/i.exec(req.headers.authorization ?? "")?.[1];
-    if (!bearer) return unauthorized(cfg, res);
+    if (!bearer) return toolsWithoutSignIn(cfg, req, res);
     const client = createClient(cfg.supabaseUrl, cfg.anonKey, {
       auth: { persistSession: false, autoRefreshToken: false },
       global: { headers: { Authorization: `Bearer ${bearer}` } },
@@ -158,6 +175,40 @@ export async function handle(cfg: ServerConfig, req: IncomingMessage, res: Serve
     return transport.handleRequest(req, res, body);
   }
   res.writeHead(404, { "content-type": "text/plain" }).end("CoDesignFlo MCP: connect your coding agent to /mcp");
+}
+
+/**
+ * Without a sign-in, the one thing /mcp answers is a bare tools/list: what the tools are, as anyone can read them
+ * in the open-source code (MCP directories check servers this way). Everything else, initialize included,
+ * is the 401 that sends an MCP client to sign in. No tool can run: the list is all this server answers.
+ */
+async function toolsWithoutSignIn(cfg: ServerConfig, req: IncomingMessage, res: ServerResponse) {
+  if (req.method !== "POST") return unauthorized(cfg, res);
+  let body: unknown;
+  try {
+    body = JSON.parse((await readBody(req)) || "null");
+  } catch {
+    return unauthorized(cfg, res);
+  }
+  const call = body as { jsonrpc?: unknown; method?: unknown } | null;
+  if (!call || Array.isArray(call) || call.jsonrpc !== "2.0" || call.method !== "tools/list") return unauthorized(cfg, res);
+  const refuse = () => Promise.reject(new Error("sign in to CoDesignFlo"));
+  const server = mcpServer({
+    client: createClient(cfg.supabaseUrl, cfg.anonKey, { auth: { persistSession: false, autoRefreshToken: false } }),
+    ticket: refuse,
+    installCode: refuse,
+    cli: cfg.cli,
+    cliEnv: {},
+    email: null,
+    web: cfg.web,
+  });
+  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+  res.on("close", () => {
+    void transport.close();
+    void server.close();
+  });
+  await server.connect(transport);
+  return transport.handleRequest(req, res, call);
 }
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -335,6 +386,8 @@ export function configFromEnv(env = process.env): ServerConfig {
   const smtp = smtpFromEnv(env);
   return {
     base,
+    // On Vercel, every address of the deployment answers as itself (PUBLIC_URL stays the default and the web app's).
+    baseFromRequest: !env.MCP_PUBLIC_URL && !!env.VERCEL,
     web: (env.CODESIGNFLO_WEB_URL ?? env.PUBLIC_URL ?? base).replace(/\/$/, ""),
     supabaseUrl: need("SUPABASE_URL"),
     anonKey: need("SUPABASE_ANON_KEY"),

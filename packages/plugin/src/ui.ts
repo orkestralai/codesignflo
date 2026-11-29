@@ -2185,8 +2185,8 @@ const referralLink = () =>
   cloud?.referral && cloud.service.web ? `${cloud.service.web.replace(/\/$/, "")}/?ref=${cloud.referral.code}` : "";
 function referralCard(): string {
   const r = cloud?.referral;
-  // Designers only (a developer's invitations don't count), not in the demo or on a self-hosted box.
-  if (!r || !referralLink() || cloud?.role === "developer" || cloud?.project?.demo || selfhost()) return "";
+  // Anyone signed in (developers refer too), not in the demo or on a self-hosted box.
+  if (!r || !referralLink() || cloud?.project?.demo || selfhost()) return "";
   const stats = r.joined
     ? `${r.joined} designer${r.joined === 1 ? "" : "s"} joined through you · ${r.earned} free month${r.earned === 1 ? "" : "s"} earned`
     : "Nobody has joined through you yet.";

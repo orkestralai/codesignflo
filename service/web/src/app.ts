@@ -7,9 +7,9 @@ import { createClient, type RealtimeChannel, type Session } from "@supabase/supa
 import { message } from "../../mcp/messages.ts";
 import { ADMIN_VIEWS, type AdminView, adminPage, isAdmin, wireAdminBilling } from "./admin.ts";
 import { agents, FIRST_PROMPT } from "./agents.ts";
-import { counterView, initConsent } from "./consent.ts";
+import { counterView, forgetSource, initConsent, storedSource } from "./consent.ts";
 import { logoSvg } from "./logo.ts";
-import { billingHtml, billingNotice, confirmCheckout, goToStripe, myBilling, myReferrals, mySeats, refreshBilling } from "./billing.ts";
+import { billingHtml, billingNotice, CODE_RE, confirmCheckout, goToStripe, myBilling, myReferrals, mySeats, refreshBilling } from "./billing.ts";
 import { DOC_SLUGS, docHtml, docIndex, docTitle } from "./docs.ts";
 import { landingHtml, showLaunchSpots } from "./landing.ts";
 import { launchOn } from "./pricing.ts";
@@ -79,13 +79,20 @@ const cfg = (await (await fetch("/config.json")).json()) as Config;
  * root is the app. Everything else is as on CoDesignFlo's cloud.
  */
 const SELFHOST = cfg.mode === "selfhost";
-if (!SELFHOST && /^[A-HJ-NP-Z2-9]{8}$/.test(refCode)) {
+if (!SELFHOST && /^[A-Z0-9]{4,20}$/.test(refCode)) {
   try {
     if (!localStorage.getItem(REF_KEY)) localStorage.setItem(REF_KEY, refCode);
   } catch {
     // private window: the link just isn't remembered
   }
 }
+const forgetRef = () => {
+  try {
+    localStorage.removeItem(REF_KEY);
+  } catch {
+    // nothing kept anyway
+  }
+};
 const storedRef = () => {
   if (SELFHOST) return null;
   try {
@@ -676,7 +683,9 @@ async function projectsPage(session: Session) {
   frame(
     session,
     "",
-    `<h1>Your projects</h1>${errorLine(reachError(error))}${!SELFHOST && designs(session, projects, me?.data?.design_side === true) ? billingNotice(billing) : ""}
+    `<h1>Your projects</h1>${errorLine(reachError(error))}${!SELFHOST && designs(session, projects, me?.data?.design_side === true) ? billingNotice(billing) : ""}${
+      storedRef() && billing && !billing.subscribed ? `<div class="notice">You have a code: your second month can be free. <a href="#/billing">Activate it in Billing</a></div>` : ""
+    }
     ${first ? connectCard() : ""}
     ${
       projects.length
@@ -1210,7 +1219,7 @@ async function billingPage(session: Session, error = "") {
     backFromCheckout = null;
     window.history.replaceState(null, "", "#/billing");
   }
-  frame(session, ' / <a href="#/billing">Billing</a>', billingHtml(b, seats, me, done, error, referrals, launchLeft));
+  frame(session, ' / <a href="#/billing">Billing</a>', billingHtml(b, seats, me, done, error, referrals, launchLeft, storedRef()));
   const say = (t: string) => {
     const m = $("seatMsg");
     if (m) m.textContent = t;
@@ -1245,6 +1254,44 @@ async function billingPage(session: Session, error = "") {
   };
   on("subscribe", go("checkout"));
   on("portal", go("portal"));
+  // A code (someone's, or a promotion's): activated, then on to the subscription for my own seat, unless someone
+  // else already pays it (the free month is then theirs).
+  const codeSay = (t: string) => {
+    const m = $("codeMsg");
+    if (m) m.textContent = t;
+  };
+  const toSubscription = async () => {
+    if (b?.state === "active") return void billingPage(session);
+    if (!seats.some((s) => s.email === me.toLowerCase())) {
+      const { data, error: e } = await sb.rpc("add_seat", { p_email: me });
+      if (e) return codeSay(e.message);
+      if (data === "taken") return void billingPage(session);
+    }
+    const e = await goToStripe(sb, "checkout");
+    if (e) void billingPage(session, e);
+  };
+  on("codeGo", () => void toSubscription());
+  on("codeRedeem", async () => {
+    const input = $<HTMLInputElement>("codeInput");
+    const code = (input?.value ?? "").trim().toUpperCase();
+    if (!CODE_RE.test(code)) return codeSay("A code is 4 to 20 letters and numbers, like PRODUCTHUNT.");
+    const btn = $<HTMLButtonElement>("codeRedeem");
+    if (btn) btn.disabled = true;
+    const { data, error: e } = await sb.rpc("redeem_referral", { p_code: code });
+    if (btn) btn.disabled = false;
+    if (e) return codeSay(e.message);
+    const said: Record<string, string> = {
+      invalid: "That code doesn't exist. Check it and try again.",
+      own: "That's your own code: share it with others instead.",
+      not_new: "Codes are for accounts that have never paid, and this one has.",
+      not_eligible: "That code can't be used with this account.",
+    };
+    if (said[data as string]) return codeSay(said[data as string]!);
+    // 'bound', or 'already' (an earlier invitation or code counts): on to paying the first month.
+    forgetRef();
+    codeSay(data === "already" ? "You already have a code: your second month is free. Opening the subscription…" : "Code activated: your second month is free. Opening the subscription…");
+    await toSubscription();
+  });
   // Back from Checkout: Stripe tells the service in a moment.
   if (done === "waiting") setTimeout(() => location.hash.startsWith("#/billing?done=1") && void billingPage(session), 4000);
 }
@@ -1330,14 +1377,17 @@ async function route() {
   if (counterView("private")) return;
   const ref = storedRef();
   if (ref) {
-    // Once per browser: whatever the answer (bound, already referred, not a new account), it's done.
-    const { error } = await sb.rpc("claim_referral", { p_code: ref });
-    if (!error)
-      try {
-        localStorage.removeItem(REF_KEY);
-      } catch {
-        // nothing kept anyway
-      }
+    // Once per browser: whatever the answer (bound, already referred, own code), it's done; except for an account
+    // that isn't brand new (a link binds only those): Billing's "Have a code?" starts with it, for any account
+    // that never paid.
+    const { data, error } = await sb.rpc("claim_referral", { p_code: ref });
+    if (!error && data !== "not_new") forgetRef();
+  }
+  const source = SELFHOST ? null : storedSource();
+  if (source) {
+    // Where this browser's visitor came from (kept with consent): recorded for a brand-new account, once.
+    const { error } = await sb.rpc("record_signup_source", { p_source: source.source, p_campaign: source.campaign });
+    if (!error) forgetSource();
   }
   document.title = "CoDesignFlo";
   // The Terms and the Privacy policy agreed to (current version) before anything else. Can't tell (the service

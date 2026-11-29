@@ -1,8 +1,8 @@
 // Referrals, Stripe's side (the database's: supabase/migrations/20261122000100_referrals.sql). A designer brings
 // another designer (a project invitation or their link). The invited designer's first paid invoice gives whoever
 // pays their seat a credit of one month (their second month is free); their second paid invoice, a month or so
-// later, gives the referrer a month free: a Stripe balance credit when they're subscribed, else banked for 12
-// months and applied when they subscribe. At most 12 a rolling year per referrer.
+// later, gives the referrer a month free: a Stripe balance credit once they're subscribed and have paid a first
+// invoice of their own (never their first month), else banked for 12 months until then. At most 3 per referrer, ever.
 //
 // Everything is read again from Stripe (the customer's paid invoices, the charges) rather than taken from an
 // event, so events arriving late, twice or out of order change nothing; every credit carries an idempotency key
@@ -264,7 +264,7 @@ export async function processReferral(cfg: BillingConfig, db: SupabaseClient, r:
   if (r.status === "qualified") await reward(cfg, db, r);
 }
 
-/** The referrer's month: checked once more (refunds, disputes, cards), then earned (capped at 12 a year) and applied. */
+/** The referrer's month: checked once more (refunds, disputes, cards), then earned (at most 3, ever) and applied. */
 async function reward(cfg: BillingConfig, db: SupabaseClient, r: Referral) {
   if (!r.referrer) return voidIt(db, r, "the referrer's account is gone");
   for (const c of [r.first_charge, r.second_charge])
@@ -283,16 +283,22 @@ async function reward(cfg: BillingConfig, db: SupabaseClient, r: Referral) {
   if (got.reward_id) await notifyReward(cfg, db, got.reward_id);
 }
 
-/** A referrer's banked months, applied to their Stripe customer while they're subscribed (expired ones aren't). */
+/**
+ * A referrer's banked months, applied to their Stripe customer while they're subscribed and once they've paid a
+ * first invoice of their own (a free month never pays for the first one). Expired ones aren't.
+ */
 export async function applyBanked(cfg: BillingConfig, db: SupabaseClient, userId: string): Promise<number> {
   if (!cfg.secretKey) return 0;
   await db.from("referral_rewards").update({ status: "expired" }).eq("referrer", userId).eq("status", "banked").lt("expires_at", now());
+  const { data } = await db.from("referral_rewards").select("id, cents, currency").eq("referrer", userId).eq("status", "banked").gte("expires_at", now()).order("id");
+  const banked = (data ?? []) as { id: number; cents: number; currency: string }[];
+  if (!banked.length) return 0;
   const { data: acct } = await db.from("billing_accounts").select("stripe_customer_id, status").eq("user_id", userId).maybeSingle();
   const customer = (acct?.stripe_customer_id as string | null | undefined) ?? null;
   if (!customer || !ACTIVE.has(String(acct?.status ?? ""))) return 0;
-  const { data } = await db.from("referral_rewards").select("id, cents, currency").eq("referrer", userId).eq("status", "banked").gte("expires_at", now()).order("id");
+  if (!(await paidInvoices(cfg, customer)).some((i) => i.amount_paid > 0)) return 0;
   let applied = 0;
-  for (const w of (data ?? []) as { id: number; cents: number; currency: string }[]) {
+  for (const w of banked) {
     const txn = await credit(cfg, customer, w.cents, w.currency, `cdf-referral-reward-${w.id}`);
     const { error } = await db.from("referral_rewards").update({ status: "applied", customer, txn, applied_at: now() }).eq("id", w.id).eq("status", "banked");
     if (error) throw new Error(`couldn't record the referral credit: ${error.message}`);
@@ -311,7 +317,7 @@ export function rewardEmail(o: { cents: number; currency: string; applied: boole
   const head = "A designer you invited has paid for their second month on CoDesignFlo, so you get a month free.";
   const how = o.applied
     ? `It's a credit of ${money(o.cents, o.currency)} on your account: Stripe takes it off your next invoice.`
-    : `It's a credit of ${money(o.cents, o.currency)} that waits for you: it's taken off your first invoice when you subscribe in Billing, until ${dayOf(o.expires)}.`;
+    : `It's a credit of ${money(o.cents, o.currency)} that waits for you: it's taken off your invoices once you've subscribed in Billing and paid your first month, until ${dayOf(o.expires)}.`;
   const more = "You can earn up to 12 free months a year. Your link and your free months are in Billing.";
   return {
     subject: "You earned a free month on CoDesignFlo",
@@ -369,6 +375,8 @@ export async function onInvoicePaid(cfg: BillingConfig, db: SupabaseClient, invo
   for (const r of await openReferralsOf(db, payer)) await processReferral(cfg, db, r);
   const { error } = await db.rpc("log_paid_invoice", { p_payer: payer, p_invoice: inv.id });
   if (error) throw new Error(`couldn't record the invoice: ${error.message}`);
+  // Their first paid invoice: the months they earned, waiting until now, go onto the next ones.
+  if (inv.amount_paid > 0) await applyBanked(cfg, db, payer);
 }
 
 /** Stripe's charge.refunded and charge.dispute.created: a referral it paid for, not rewarded yet, is void. */

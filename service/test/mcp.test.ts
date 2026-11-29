@@ -7,7 +7,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { createClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { listen } from "../mcp/server.ts";
+import { listen, requestBase } from "../mcp/server.ts";
 
 const env = (() => {
   try {
@@ -49,6 +49,59 @@ run("hosted MCP: sign-in and tools", { timeout: 30_000 }, () => {
     const body = (await r.json()) as { version: string; download: string };
     expect(body.version).toMatch(/^\d+\.\d+\.\d+/);
     expect(body.download).toMatch(/\/plugin\.zip$/);
+  });
+
+  it("on a deployment with several addresses, the sign-in metadata names the one the client used", async () => {
+    const other = listen(
+      { base: "https://codesignflo.vercel.app", baseFromRequest: true, web: "http://localhost:3317", supabaseUrl: env.url!, anonKey: env.anon!, serviceKey: env.service!, cli: "codesignflo", cliEnv: {} },
+      PORT + 1,
+    );
+    try {
+      const at = (host: string, path: string, init: RequestInit = {}) =>
+        fetch(`http://localhost:${PORT + 1}${path}`, { ...init, headers: { ...(init.headers as object), "x-forwarded-host": host } });
+      for (const host of ["codesignflo.com", "codesignflo.vercel.app"]) {
+        const pr = (await (await at(host, "/.well-known/oauth-protected-resource")).json()) as { resource: string; authorization_servers: string[] };
+        expect(pr).toMatchObject({ resource: `https://${host}/mcp`, authorization_servers: [`https://${host}`] });
+        const as = (await (await at(host, "/.well-known/oauth-authorization-server")).json()) as { issuer: string; token_endpoint: string };
+        expect(as).toMatchObject({ issuer: `https://${host}`, token_endpoint: `https://${host}/token` });
+        const denied = await at(host, "/mcp", { method: "POST", body: "{}" });
+        expect(denied.headers.get("www-authenticate")).toContain(`https://${host}/.well-known/oauth-protected-resource`);
+      }
+    } finally {
+      other.close();
+    }
+    const req = (h: Record<string, string>) => ({ headers: h }) as unknown as Parameters<typeof requestBase>[0];
+    expect(requestBase(req({ host: "codesignflo.com" }))).toBe("https://codesignflo.com");
+    expect(requestBase(req({ host: "x", "x-forwarded-host": "Codesignflo.com, proxy.internal" }))).toBe("https://codesignflo.com");
+    for (const bad of ["evil.com/x", "a b.com", "localhost", "evil.com@x.y", ""]) expect(requestBase(req({ host: bad }))).toBeNull();
+  });
+
+  it("without a sign-in, only a bare tools/list answers (with read/write hints); initialize, tool calls and batches get 401", async () => {
+    const post = (body: unknown) =>
+      fetch(`${BASE}/mcp`, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+        body: JSON.stringify(body),
+      });
+    const list = await post({ jsonrpc: "2.0", id: 1, method: "tools/list" });
+    expect(list.status).toBe(200);
+    const tools = ((await list.json()) as { result: { tools: { name: string; annotations?: Record<string, boolean> }[] } }).result.tools;
+    expect(tools.length).toBeGreaterThan(15);
+    const by = Object.fromEntries(tools.map((t) => [t.name, t.annotations]));
+    expect(by.status).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+    expect(by.resolve).toMatchObject({ readOnlyHint: false, destructiveHint: true });
+    expect(by.invite).toMatchObject({ readOnlyHint: false, openWorldHint: true });
+    expect(tools.every((t) => t.annotations && typeof t.annotations.readOnlyHint === "boolean")).toBe(true);
+    for (const body of [
+      { jsonrpc: "2.0", id: 2, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "0" } } },
+      { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "people", arguments: { project: "x" } } },
+      [{ jsonrpc: "2.0", id: 4, method: "tools/list" }, { jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "people", arguments: {} } }],
+    ]) {
+      const r = await post(body);
+      expect(r.status).toBe(401);
+      expect(r.headers.get("www-authenticate")).toContain("resource_metadata=");
+    }
+    expect((await fetch(`${BASE}/mcp`, { method: "POST", body: "{not json" })).status).toBe(401);
   });
 
   it("an agent signs in: 401 → discovery → registration → approval → PKCE code → tokens (once)", async () => {

@@ -28,7 +28,7 @@ export type LandingConfig = {
   communityUrl?: string;
   /** The first thing a developer asks their agent. */
   firstPrompt: string;
-  /** Opened from a designer's referral link (its code is kept in the browser). */
+  /** Opened from someone's referral link (its code is kept in the browser). */
   referred?: boolean;
   /** The sign-in methods the service offers (the web app's; absent: Figma and GitHub). */
   signIn?: ("figma" | "google" | "github" | "email")[];
@@ -37,10 +37,16 @@ export type LandingConfig = {
 /**
  * The launch places left, live: the counter in the Designers card, and the regular price once they're gone
  * (the page is drawn before the count arrives: the launch price shows until then, as checkout still gives it).
+ * The counter shows from the first seat taken: until then the offer's own line ("for the first 1,000 designer
+ * seats") says it all.
  */
 export function showLaunchSpots(remaining: number) {
   const box = document.querySelector<HTMLElement>("[data-spots]");
   if (!box) return;
+  if (remaining >= LAUNCH.spots) {
+    box.hidden = true;
+    return;
+  }
   if (remaining > 0) {
     box.querySelector("[data-spots-left]")!.textContent = remaining.toLocaleString("en");
     (box.querySelector("[data-spots-fill]") as HTMLElement).style.width = `${Math.max(2, (100 * remaining) / LAUNCH.spots)}%`;
@@ -124,7 +130,7 @@ export function landingHtml(c: LandingConfig): string {
       </div>
       <p class="lp-free">${FREE_SENDS} designs on us <span>·</span> developers always free <span>·</span> no card needed</p>
       <p class="lp-free">Open source <span>·</span> hosted by us, or free on your own server</p>
-      ${c.referred ? `<p class="lp-note lp-ref">Invited by a designer: your second month is free.</p>` : ""}
+      ${c.referred ? `<p class="lp-note lp-ref">You were invited: your second month is free.</p>` : ""}
       <div class="lp-chips"><span class="lp-muted">Works with</span><span class="lp-chip">Figma desktop · free plan too</span><span class="lp-chip">Claude Code · Cursor · VS Code</span></div>
       ${PREVIEW}
     </div>

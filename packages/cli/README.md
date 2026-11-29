@@ -37,7 +37,7 @@ CoDesignFlo connects the developer's machine and the designer's Figma file throu
 Add CoDesignFlo's MCP server once, for all your folders. With Claude Code:
 
 ```bash
-claude mcp add --transport http --scope user codesignflo https://codesignflo.vercel.app/mcp
+claude mcp add --transport http --scope user codesignflo https://codesignflo.com/mcp
 ```
 
 Run `/mcp` in Claude Code, choose `codesignflo` and sign in. Your browser opens; continue with GitHub and click **Connect**. For other agents, see the docs page "Connecting your agent".

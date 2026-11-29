@@ -213,10 +213,11 @@ type BillingRow = {
 
 /** Accounts: each one's designer seat and the seats they pay for; the free list (never need a seat). */
 async function billing(sb: SupabaseClient, selfhost = false): Promise<string> {
-  const [{ data: rows, error }, { data: list }, { data: people }] = await Promise.all([
+  const [{ data: rows, error }, { data: list }, { data: people }, { data: sourceRows }] = await Promise.all([
     sb.rpc("admin_billing"),
     sb.from("billing_whitelist").select("email, note, added_at").order("added_at", { ascending: false }),
     sb.rpc("admin_people"),
+    selfhost ? Promise.resolve({ data: [] }) : sb.rpc("admin_signup_sources", { p_days: 30 }),
   ]);
   if (error) return `<p class="err">${esc(error.message)}</p>`;
   const owners = ((rows ?? []) as BillingRow[]).filter((o) => o.seats || o.status || o.state !== "trial" || o.projects);
@@ -236,7 +237,18 @@ async function billing(sb: SupabaseClient, selfhost = false): Promise<string> {
         )
         .join("")}</table></div>`;
   if (selfhost) return adminsCard;
+  const sources = (sourceRows ?? []) as { source: string; campaign: string | null; accounts: number; in_project: number; last_at: string }[];
+  const total = sources.reduce((n, r) => n + Number(r.accounts), 0);
+  const sourcesCard = `<div class="card"><h2>Sign-ups by source <span class="count">${total}</span></h2>
+      <p class="muted">New accounts in the last 30 days, by the campaign tag (utm_source, or a ?ref link's word) or referring site of their first visit. Recorded only for visitors who allowed counting: the rest are "(unknown)". Visits themselves are in Vercel → Analytics.</p>
+      <table class="table"><tr><th>Source</th><th>Campaign</th><th>Accounts</th><th>In a project</th><th>Latest</th></tr>${sources
+        .map(
+          (r) =>
+            `<tr><td>${esc(r.source)}</td><td class="muted">${esc(r.campaign ?? "")}</td><td>${r.accounts}</td><td class="muted">${r.in_project}</td><td class="muted">${date(r.last_at)}</td></tr>`,
+        )
+        .join("")}</table></div>`;
   return `${adminsCard}
+    ${sourcesCard}
     <div class="card"><h2>Free list <span class="count">${free.length}</span></h2>
       <p class="muted">These emails never need a designer seat.</p>
       <div class="row"><input id="wlEmail" type="email" placeholder="email"><input id="wlNote" placeholder="note (optional)"><button id="wlAdd" class="primary">Add</button></div>

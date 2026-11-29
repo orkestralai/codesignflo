@@ -216,6 +216,20 @@ export async function append(c: SupabaseClient, project: string, events: LedgerE
   if (error) throw new Error(error.message);
 }
 
+/**
+ * Each tool's hints for MCP clients (and directories that grade servers): which only read, which change
+ * something that can't simply be redone, and which reach people outside the project's data (emails, our team).
+ * A tool not listed here changes the project's state in a way that can be undone or repeated.
+ */
+const READ_ONLY = new Set(["status", "get_proposal", "pair_design", "review_queue", "people", "wait_for_designer", "missing_stories"]);
+const DESTRUCTIVE = new Set(["resolve"]);
+const OPEN_WORLD = new Set(["invite", "resend_invitation", "ask_designer", "report_issue"]);
+export const annotationsOf = (name: string) => ({
+  readOnlyHint: READ_ONLY.has(name),
+  destructiveHint: DESTRUCTIVE.has(name),
+  openWorldHint: OPEN_WORLD.has(name),
+});
+
 export function server(ctx: Context): McpServer {
   const s = new McpServer({ name: "codesignflo", version: "0.1.0" }, { instructions: INSTRUCTIONS });
   const c = ctx.client;
@@ -224,7 +238,7 @@ export function server(ctx: Context): McpServer {
   const cli = /@([\d.]+[\w.-]*)$/.exec(ctx.cli)?.[1] ?? "dev";
   const register = s.registerTool.bind(s) as (...a: unknown[]) => unknown;
   (s as unknown as { registerTool: (...a: unknown[]) => unknown }).registerTool = (name: unknown, def: unknown, handler: unknown) =>
-    register(name, def, async (...args: unknown[]) => {
+    register(name, { ...(def as object), annotations: annotationsOf(String(name)) }, async (...args: unknown[]) => {
       const start = Date.now();
       const r = (await (handler as (...a: unknown[]) => Promise<{ isError?: boolean; content?: { text?: string }[] }>)(...args)) ?? {};
       const p = (args[0] as { project?: unknown } | undefined)?.project;

@@ -1,13 +1,16 @@
 // What the website stores and loads, and the visitor's choice. CoDesignFlo sets no cookies. Strictly necessary
-// storage (the sign-in session, remembered choices) needs no consent; the only optional thing is the visit
-// counter from ship-or-die.com (no cookies, no identifiers), loaded only after "Allow". The choice is kept in
-// this browser (cdf.consent) and can be changed any time from "Cookie settings" in the footer.
+// storage (the sign-in session, remembered choices) needs no consent; the optional things are visit counting
+// (Vercel Web Analytics and ship-or-die.com's counter, no cookies, no identifiers) and remembering where a visitor
+// came from for the account they create (cdf.source), only after "Allow". The choice is kept in this browser
+// (cdf.consent) and can be changed any time from "Cookie settings" in the footer.
 //
 // The counter is someone else's script on the origin that keeps the sign-in session, so it runs only on the
 // public landing page, for someone not signed in (never on sign-in, approval, billing or project pages, nor
 // with a sign-in link's ?code or ?mcp), pinned to the exact file reviewed (Subresource Integrity: the browser
 // refuses it if it changes; it's served with CORS, which SRI needs). A session appearing reloads the page
 // without it.
+
+import { inject, pageview } from "@vercel/analytics";
 
 const KEY = "cdf.consent";
 const COUNTER = {
@@ -76,6 +79,80 @@ function loadCounter() {
 }
 
 /**
+ * Vercel Web Analytics: page views with the referring site and campaign tags, counted by Vercel, who already host
+ * the website and serve this script from codesignflo.com itself (/_vercel/insights), so it adds no one new next to
+ * the sign-in session: it loads with consent on any page and stays, and only the public pages (landing, docs,
+ * legal) of someone not signed in are counted. The routes are in the hash (#/docs/…): each view is sent as its own
+ * path, with only the campaign tags (utm_…, ref) of the address, never a sign-in link's ?code or ?mcp.
+ */
+let vercel = false;
+const viewPath = () => {
+  const h = location.hash.slice(1).split("#")[0] ?? "";
+  return h.startsWith("/") && h.length > 1 ? h : location.pathname;
+};
+const campaignUrl = () => {
+  const u = new URL(location.origin + viewPath());
+  for (const [k, v] of new URLSearchParams(location.search)) if (/^utm_(source|medium|campaign|term|content)$/.test(k) || k === "ref") u.searchParams.set(k, v);
+  return u.toString();
+};
+const countable = () => view !== "private" && !signedIn() && !signInLink();
+function loadVercel() {
+  if (vercel || !counted() || !(chosen ?? read()?.analytics)) return;
+  vercel = true;
+  inject({
+    mode: "production",
+    disableAutoTrack: true,
+    beforeSend: (e) => (countable() ? { ...e, url: campaignUrl() } : null),
+  });
+  countView();
+}
+/** A page view, when the page shows a public view (each route() call). */
+function countView() {
+  if (vercel && countable()) pageview({ path: viewPath(), route: viewPath() });
+}
+
+/**
+ * Where a visitor came from (a campaign tag, else the referring site), kept in this browser with consent until
+ * they create an account, which then records it (Admin shows sign-ups by source). The first one counts.
+ */
+export const SOURCE_KEY = "cdf.source";
+export type Source = { source: string; campaign: string | null };
+function rememberSource() {
+  if (!counted() || signInLink() || !(chosen ?? read()?.analytics)) return;
+  try {
+    if (localStorage.getItem(SOURCE_KEY)) return;
+    const q = new URLSearchParams(location.search);
+    const tag = (q.get("utm_source") ?? q.get("ref") ?? "").trim().toLowerCase();
+    let source = tag;
+    if (!source && document.referrer) {
+      const host = new URL(document.referrer).hostname.replace(/^www\./, "");
+      if (host && !host.endsWith("codesignflo.com")) source = host;
+    }
+    if (!source) return;
+    const campaign = (q.get("utm_campaign") ?? "").trim().toLowerCase() || null;
+    localStorage.setItem(SOURCE_KEY, JSON.stringify({ source: source.slice(0, 60), campaign: campaign?.slice(0, 60) ?? null } satisfies Source));
+  } catch {
+    // storage blocked, or an odd referrer: not remembered
+  }
+}
+/** The source kept in this browser, if any. */
+export function storedSource(): Source | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(SOURCE_KEY) ?? "null") as Source | null;
+    return s && typeof s.source === "string" ? s : null;
+  } catch {
+    return null;
+  }
+}
+export function forgetSource() {
+  try {
+    localStorage.removeItem(SOURCE_KEY);
+  } catch {
+    // nothing kept anyway
+  }
+}
+
+/**
  * The chat assistant on the landing page (OrkestralAI's embed, answering questions about CoDesignFlo). Someone
  * else's script like the counter, so the same rules: the public landing page only, for someone not signed in, never
  * with a sign-in link open; a session appearing reloads the page without it. Not pinned by integrity: the embed
@@ -110,6 +187,7 @@ function loadChatbot() {
 /** Returns true when the page is reloading (someone else's script was loaded): the caller stops there. */
 export function counterView(v: CounterView): boolean {
   view = v;
+  countView();
   if (v === "landing") {
     loadCounter();
     loadChatbot();
@@ -125,7 +203,7 @@ function banner(): HTMLElement {
   el.className = "consent";
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-label", "Cookies and privacy");
-  el.innerHTML = `<p><b>No cookies.</b> With your OK, we count visits anonymously. <a href="/cookies">Details</a></p>
+  el.innerHTML = `<p><b>No cookies.</b> With your OK, we count visits anonymously and note which site sent you. <a href="/cookies">Details</a></p>
     <div class="consent-actions"><button type="button" data-consent="no">Only necessary</button><button type="button" data-consent="yes">Allow counting</button></div>`;
   for (const b of el.querySelectorAll<HTMLButtonElement>("[data-consent]"))
     b.onclick = () => {
@@ -134,9 +212,15 @@ function banner(): HTMLElement {
       save(yes);
       chosen = yes;
       el.remove();
-      if (yes) loadCounter();
-      // Withdrawn after it ran: reload so it's gone from this page too.
-      else if (before?.analytics && loaded) location.reload();
+      if (yes) {
+        loadCounter();
+        loadVercel();
+        rememberSource();
+      } else {
+        forgetSource();
+        // Withdrawn after it ran: reload so it's gone from this page too.
+        if (before?.analytics && (loaded || vercel)) location.reload();
+      }
     };
   return el;
 }
@@ -151,6 +235,8 @@ export function openConsent() {
 export function initConsent() {
   const c = read();
   if (!c && !location.hostname.startsWith("admin.")) openConsent();
+  loadVercel();
+  rememberSource();
   // Signed in from another tab while the counter ran here: reload without it.
   addEventListener("storage", (e) => {
     if (loaded && e.key?.startsWith("sb-")) location.reload();

@@ -66,6 +66,17 @@ export function agents(url: string): Agent[] {
       ],
     },
     {
+      id: "cline",
+      name: "Cline",
+      steps: [
+        {
+          text: "In Cline's MCP Servers view, open Configure → Configure MCP Servers and add it to cline_mcp_settings.json:",
+          code: json({ mcpServers: { codesignflo: { type: "streamableHttp", url } } }),
+        },
+        { text: "Back in the MCP Servers view, sign in to codesignflo when Cline asks (the browser opens)." },
+      ],
+    },
+    {
       id: "other",
       name: "Other",
       steps: [

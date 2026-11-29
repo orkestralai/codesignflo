@@ -102,7 +102,7 @@ a sample app and a simulated developer, with a step-by-step guide. Invite your d
 **Developers.** Add CoDesignFlo's MCP server to your coding agent once. With Claude Code:
 
 ```sh
-claude mcp add --transport http --scope user codesignflo https://codesignflo.vercel.app/mcp
+claude mcp add --transport http --scope user codesignflo https://codesignflo.com/mcp
 ```
 
 Run `/mcp`, choose `codesignflo` and sign in. Other agents: [codesignflo.com → Connect your agent](https://codesignflo.com/#/connect).

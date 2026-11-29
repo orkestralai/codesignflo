@@ -40,8 +40,8 @@ export type MyReferrals = {
   /** How my own referral stands, when someone brought me. */
   referred: string | null;
 };
-/** Referrals: free months a referrer earns in a rolling year. */
-export const REFERRAL_CAP = 12;
+/** Referrals: free months a referrer can earn, ever. */
+export const REFERRAL_CAP = 3;
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) : "");
@@ -67,28 +67,41 @@ export async function myReferrals(sb: SupabaseClient): Promise<MyReferrals | nul
 /** My personal link: the landing page, with my code (kept in the browser until the new account's first sign-in). */
 export const referralLink = (code: string, origin = location.origin) => `${origin}/?ref=${encodeURIComponent(code)}`;
 
+/** The code I'm using (someone's link or code, or a promotion's): "Have a code?" until one is, for accounts that never paid. */
+export const CODE_RE = /^[A-Z0-9]{4,20}$/;
+export function codeHtml(b: MyBilling, r: MyReferrals | null, stored: string | null): string {
+  if (b.state === "whitelisted") return "";
+  if (r?.referred && ["pending", "first_paid"].includes(r.referred)) {
+    const pending = r.referred === "pending";
+    return `<div class="card"><h2>Your code</h2>
+      <div class="notice">Code active: ${pending ? "pay your first month, and your second month is free." : "your second month is free, already credited."}</div>
+      ${pending && !b.subscribed && b.state !== "active" ? `<div class="row"><button id="codeGo" class="primary">Go to subscription</button></div>` : ""}</div>`;
+  }
+  if (b.subscribed) return "";
+  return `<div class="card"><h2>Have a code?</h2>
+    <p class="muted">From someone who invited you, or from a promotion: pay your first month, and your second month is free.</p>
+    <div class="row"><input id="codeInput" placeholder="Code, e.g. PRODUCTHUNT" maxlength="20" autocomplete="off" spellcheck="false" style="text-transform:uppercase" value="${esc(stored && CODE_RE.test(stored) ? stored : "")}"><button id="codeRedeem" class="primary">Activate</button></div>
+    <p id="codeMsg" class="muted"></p></div>`;
+}
+
 /** Billing's referral card: my link, the rules in two lines, and my months. */
 export function referralHtml(r: MyReferrals | null): string {
   if (!r?.code) return "";
   const link = referralLink(r.code);
   const months = [
     r.applied ? `${r.applied} applied` : "",
-    r.banked ? `${r.banked} waiting for your subscription${r.next_expiry ? ` (the first expires ${day(r.next_expiry)})` : ""}` : "",
+    r.banked ? `${r.banked} waiting for your first payment${r.next_expiry ? ` (the first expires ${day(r.next_expiry)})` : ""}` : "",
     r.expired ? `${r.expired} expired` : "",
   ].filter(Boolean);
   const stats = r.joined
     ? `<p>${plural(r.joined, "designer")} joined through you${r.waiting ? ` · ${r.waiting} not in their second month yet` : ""} · ${plural(r.earned, "free month")} earned${months.length ? `: ${months.join(", ")}` : ""}.${
-        r.earned_year >= REFERRAL_CAP ? ` <span class="muted">That's the ${REFERRAL_CAP} for this year.</span>` : ""
+        r.earned >= REFERRAL_CAP ? ` <span class="muted">That's the most: ${REFERRAL_CAP}.</span>` : ""
       }</p>`
     : `<p class="muted">Nobody has joined through you yet.</p>`;
-  const mine =
-    r.referred && ["pending", "first_paid"].includes(r.referred)
-      ? `<div class="notice">A designer invited you: ${r.referred === "pending" ? "your second month is free when you start paying." : "your second month is free, already credited."}</div>`
-      : "";
   return `<div class="card"><h2>Invite designers, get a month free</h2>
-    ${mine}
-    <p class="muted">Share your link with designers new to CoDesignFlo, or invite them to a project as designers. They pay their first month and get the second free; when it starts, you get a month free. Up to ${REFERRAL_CAP} free months a year; months you earn before subscribing wait for you for 12 months. <a href="#/terms">Terms</a></p>
+    <p class="muted">Developer or designer, share your link with designers new to CoDesignFlo, or invite them to a project as designers. They pay their first month and get the second free; when it starts, you get a month free. Up to ${REFERRAL_CAP} free months in all, taken off your bills once you've paid your own first month; until then they wait for you, for 12 months. <a href="#/terms">Terms</a></p>
     <div class="snippet"><pre>${esc(link)}</pre><button class="small copy" data-copy="${esc(link)}">Copy</button></div>
+    <p class="muted">Or give them your code, to type in their Billing: <b>${esc(r.code)}</b></p>
     ${stats}</div>`;
 }
 
@@ -129,6 +142,8 @@ export function billingHtml(
   referrals: MyReferrals | null = null,
   /** Launch seats left (of LAUNCH.spots): the launch price only when there's a place for each of these seats. */
   launchLeft = 0,
+  /** A code from a link opened in this browser, not used yet: "Have a code?" starts with it. */
+  storedCode: string | null = null,
 ): string {
   const head = `<h1>Billing</h1><p class="muted">${seatPrice()}. A seat belongs to a designer and works in every project. Developers are free.</p><p class="muted">${VAT_NOTE}</p>`;
   if (!b) return `${head}<p class="err">Couldn't read your billing. Reload the page.</p>`;
@@ -165,6 +180,7 @@ export function billingHtml(
       : `<p class="muted">Add the designers you pay for — yourself, or others by email — then subscribe.</p>`;
   return `${head}${thanks}${err}
     <div class="card"><h2>Your seat</h2>${mine(b, me, paysOwn)}</div>
+    ${codeHtml(b, referrals, storedCode)}
     <div class="card"><h2>Seats you pay for <span class="count">${n}</span></h2>
       <p class="muted">Pay for designers on your team: each email gets a seat that works in every project. Someone who hasn't signed up yet gets it when they do.</p>
       <div class="row"><input id="seatEmail" type="email" placeholder="designer's email"><button id="seatAdd">Add seat</button></div>

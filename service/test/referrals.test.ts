@@ -1,7 +1,7 @@
 // Referrals: a designer brings a designer (a project invitation or their link); the invited designer's second
 // month is credited after their first paid invoice, the referrer's month after the second; self-referrals,
-// refunds, the free list and existing accounts get nothing; webhook retries never credit twice; 12 a year;
-// banked months apply on subscribing and expire. Against the local Supabase stack and a fake Stripe (never the
+// refunds, the free list and existing accounts get nothing; webhook retries never credit twice; 3 ever;
+// banked months apply once the referrer has paid a first invoice, and expire; a code typed in Billing. Against the local Supabase stack and a fake Stripe (never the
 // real one). Skipped when the stack isn't running.
 import { execSync } from "node:child_process";
 import { createHmac } from "node:crypto";
@@ -233,12 +233,16 @@ run("referrals", { timeout: 120_000 }, () => {
     expect(mails.filter((m) => m.to.includes(referrer.email) && m.subject === "You earned a free month on CoDesignFlo")).toHaveLength(1);
     expect(await mine(referrer)).toMatchObject({ joined: 1, waiting: 0, earned: 1, banked: 1, applied: 0 });
 
-    // The referrer subscribes: the banked month goes onto their Stripe customer.
+    // The referrer subscribes: the banked month waits for their first payment (never their first month), then
+    // goes onto their Stripe customer.
     const rcus = `cus_${RUN}_${++n}`;
     await ops().from("billing_accounts").upsert({ user_id: referrer.id, stripe_customer_id: rcus }, { onConflict: "user_id" });
     const sub = { id: `sub_${rcus}`, customer: rcus, status: "active", metadata: { user_id: referrer.id }, items: { data: [{ id: "si", quantity: 1 }] } };
     subs.set(rcus, [sub]);
     await hook("customer.subscription.updated", sub);
+    expect(credits(rcus)).toEqual([]);
+    expect((await rewardsOf(referrer)).map((w) => w.status)).toEqual(["banked"]);
+    await pay(rcus, { reason: "subscription_create", at: now() });
     expect(credits(rcus).map((t) => t.amount)).toEqual([-2500]);
     expect((await rewardsOf(referrer)).map((w) => w.status)).toEqual(["applied"]);
     await hook("customer.subscription.updated", sub);
@@ -249,20 +253,20 @@ run("referrals", { timeout: 120_000 }, () => {
     expect(posts.every((p) => p.key?.startsWith("cdf-referral-"))).toBe(true);
   });
 
-  it("by invitation: a designer inviting a new designer (a developer's invitations don't count); paid by a team lead", async () => {
+  it("by invitation: a designer inviting a new designer (a developer's invitations count too); paid by a team lead", async () => {
     const referrer = await designer("inviter");
     const project = (await referrer.db.rpc("create_project", { p_name: "Shop", p_root_commit: `root_ref_${RUN}` })).data as string;
     const email = `invited-${RUN}@example.test`;
     expect((await referrer.db.rpc("invite", { p_project: project, p_email: email, p_role: "designer" })).data).toBe("invited");
     const { data: note } = await ops().from("notifications").select("body").eq("project_id", project).eq("kind", "invited").single();
     expect(note!.body).toMatchObject({ email, role: "designer", referral: true });
-    // A developer in the project inviting another designer: no referral.
+    // A developer in the project inviting a designer: a referral too (anyone can refer).
     const dev = await person("dev");
     await referrer.db.rpc("invite", { p_project: project, p_email: dev.email, p_role: "developer" });
     await dev.db.rpc("accept_invitations");
     const email2 = `invited2-${RUN}@example.test`;
     expect((await dev.db.rpc("invite", { p_project: project, p_email: email2, p_role: "designer" })).data).toBe("invited");
-    expect((await ops().from("referral_invites").select("referrer").eq("email", email2)).data).toEqual([]);
+    expect((await ops().from("referral_invites").select("referrer").eq("email", email2)).data).toEqual([{ referrer: dev.id }]);
     // Inviting as a developer: no referral either.
     const email3 = `invited3-${RUN}@example.test`;
     await referrer.db.rpc("invite", { p_project: project, p_email: email3, p_role: "developer" });
@@ -271,14 +275,16 @@ run("referrals", { timeout: 120_000 }, () => {
     // The invited designer signs up: the referral is theirs from the start.
     const referee = await signUp(email);
     expect(await referralOf(referee)).toMatchObject({ referrer: referrer.id, via: "invite", project_id: project, status: "pending" });
-    expect(await referralOf(await signUp(email2))).toBeNull();
+    expect(await referralOf(await signUp(email2))).toMatchObject({ referrer: dev.id, via: "invite", status: "pending" });
 
-    // A team lead (subscribed, other card) pays the seat: the credit is theirs; the referrer (subscribed) gets the month at once.
+    // A team lead (subscribed, other card) pays the seat: the credit is theirs; the referrer (subscribed, paid
+    // before) gets the month at once.
     const lead = await person("lead");
     const lcus = await subscribe(lead);
     expect((await lead.db.rpc("add_seat", { p_email: email })).data).toBe("added");
     const rcus = await subscribe(referrer);
     const t0 = now();
+    await pay(rcus, { reason: "subscription_create", at: t0 - 40 * DAY });
     await pay(lcus, { reason: "subscription_cycle", at: t0, paid: 5000, line: { amount: 5000, quantity: 2 } });
     expect(credits(lcus).map((t) => t.amount)).toEqual([-2500]);
     await pay(lcus, { reason: "subscription_cycle", at: t0 + 30 * DAY, paid: 2500, line: { amount: 5000, quantity: 2 } });
@@ -354,11 +360,10 @@ run("referrals", { timeout: 120_000 }, () => {
     expect(await rewardsOf(r2)).toEqual([]);
   });
 
-  it("at most 12 free months a rolling year", async () => {
+  it("at most 3 free months per referrer, ever", async () => {
     const r = await designer("cap");
-    const rows = Array.from({ length: 12 }, (_, i) => ({ referrer: r.id, cents: 2500, currency: "eur", earned_at: new Date(Date.now() - (i + 1) * 20 * DAY * 1000).toISOString(), expires_at: new Date(Date.now() + DAY * 1000).toISOString(), status: "applied" }));
-    // One of them from more than a year ago doesn't count: 11 in the year, so one more is still earned.
-    rows[0]!.earned_at = new Date(Date.now() - 400 * DAY * 1000).toISOString();
+    // Two earned before, one of them more than a year ago: it still counts.
+    const rows = [400, 20].map((d) => ({ referrer: r.id, cents: 2500, currency: "eur", earned_at: new Date(Date.now() - d * DAY * 1000).toISOString(), expires_at: new Date(Date.now() + DAY * 1000).toISOString(), status: "applied" }));
     expect((await ops().from("referral_rewards").insert(rows)).error).toBeNull();
     const pass = async (name: string) => {
       const e = await person(name);
@@ -370,9 +375,43 @@ run("referrals", { timeout: 120_000 }, () => {
       await pay(cus, { reason: "subscription_cycle", at: t0 + 31 * DAY });
       return e;
     };
-    expect((await referralOf(await pass("cap-12")))!.status).toBe("rewarded");
-    expect((await referralOf(await pass("cap-13")))!.status).toBe("capped");
-    expect((await mine(r)).earned_year).toBe(12);
+    expect((await referralOf(await pass("cap-3")))!.status).toBe("rewarded");
+    const capped = await pass("cap-4");
+    expect((await referralOf(capped))!.status).toBe("capped");
+    // The invited designer's own second month is free all the same.
+    expect((await referralOf(capped))!.referee_credit_txn).not.toBeNull();
+    expect((await mine(r)).earned).toBe(3);
+  });
+
+  it("a code typed in Billing: any account that never paid, however old", async () => {
+    const r = await person("promo");
+    const code = await codeOf(r);
+    const old = await person("promo-old");
+    if (env.db) {
+      execSync(`psql "${env.db}" -q -c "update auth.users set created_at = now() - interval '30 days' where id = '${old.id}'"`, { stdio: "ignore" });
+      expect((await old.db.rpc("claim_referral", { p_code: code })).data).toBe("not_new");
+    }
+    expect((await old.db.rpc("redeem_referral", { p_code: "NOTACODE" })).data).toBe("invalid");
+    expect((await old.db.rpc("redeem_referral", { p_code: ` ${code.toLowerCase()} ` })).data).toBe("bound");
+    expect(await referralOf(old)).toMatchObject({ referrer: r.id, via: "code", status: "pending" });
+    expect((await old.db.rpc("redeem_referral", { p_code: code })).data).toBe("already");
+    expect((await r.db.rpc("redeem_referral", { p_code: code })).data).toBe("own");
+    // An account that paid before: no.
+    const paid = await person("promo-paid");
+    await ops().from("billing_history").insert({ email: paid.email, what: "seat", ref: "in_promo_old" });
+    expect((await paid.db.rpc("redeem_referral", { p_code: code })).data).toBe("not_new");
+    // A campaign's code: a word, any case, by link or typed.
+    const house = await person("promo-house");
+    expect((await ops().from("referral_codes").upsert({ user_id: house.id, code: `PH${RUN}`.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 20) }, { onConflict: "user_id" })).error).toBeNull();
+    const word = (await mine(house)).code as string;
+    const fan = await person("promo-fan");
+    expect((await fan.db.rpc("redeem_referral", { p_code: word.toLowerCase() })).data).toBe("bound");
+    const linked = await person("promo-linked");
+    expect((await linked.db.rpc("claim_referral", { p_code: word.toLowerCase() })).data).toBe("bound");
+    expect((await fan.db.rpc("redeem_referral", { p_code: "AB" })).data).toBe("invalid");
+    // Not for someone signed out.
+    const anon = createClient(env.url!, env.anon!, { auth: { persistSession: false } });
+    expect((await anon.rpc("redeem_referral", { p_code: code })).error).not.toBeNull();
   });
 
   it("banked months expire after 12 months; the cron applies the others", async () => {
@@ -386,6 +425,10 @@ run("referrals", { timeout: 120_000 }, () => {
     expect(added.error).toBeNull();
     expect(await mine(r)).toMatchObject({ banked: 1, expired: 1 });
     const cus = await subscribe(r);
+    await referralTick({ secretKey: "sk_test_x", api: `http://localhost:${STRIPE_PORT}` }, ops());
+    // Subscribed but not paid yet: it waits.
+    expect((await rewardsOf(r)).map((w) => w.status)).toEqual(["expired", "banked"]);
+    invoices.set(cus, [{ id: `in_${RUN}_${++n}`, customer: cus, status: "paid", amount_paid: 2500, currency: "eur", billing_reason: "subscription_create", created: now(), status_transitions: { paid_at: now() }, charge: null, lines: { data: [] } } as Invoice]);
     await referralTick({ secretKey: "sk_test_x", api: `http://localhost:${STRIPE_PORT}` }, ops());
     expect((await rewardsOf(r)).map((w) => w.status)).toEqual(["expired", "applied"]);
     expect(credits(cus).map((t) => t.amount)).toEqual([-2500]);
@@ -423,9 +466,9 @@ run("referrals", { timeout: 120_000 }, () => {
     expect(await referralOf(free)).toMatchObject({ status: "void", void_reason: "free list" });
     expect(credits(cus)).toEqual([]);
     await ops().from("billing_whitelist").delete().eq("email", free.email);
-    // A referrer who's a developer only (no design side) can't refer by link.
+    // A referrer who's a developer only (no design side) refers by link too.
     const dev = await person("devref");
     const e = await person("devref-new");
-    expect((await e.db.rpc("claim_referral", { p_code: await codeOf(dev) })).data).toBe("not_eligible");
+    expect((await e.db.rpc("claim_referral", { p_code: await codeOf(dev) })).data).toBe("bound");
   });
 });
