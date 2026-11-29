@@ -13,6 +13,7 @@ import { billingHtml, billingNotice, CODE_RE, confirmCheckout, goToStripe, myBil
 import { DOC_SLUGS, docHtml, docIndex, docTitle } from "./docs.ts";
 import { landingHtml, showLaunchSpots } from "./landing.ts";
 import { launchOn } from "./pricing.ts";
+import { COMPARE_TITLE, compareHtml } from "./compare.ts";
 import { LEGAL_PAGES, LEGAL_TITLES, type LegalPage, legalHtml } from "./legal.ts";
 
 type Config = {
@@ -1097,6 +1098,14 @@ function legalPage(which: LegalPage) {
   wireScroll();
 }
 
+/** How CoDesignFlo compares with other tools: for everyone, signed in or not. */
+function comparePage() {
+  show(compareHtml());
+  document.title = `${COMPARE_TITLE} — CoDesignFlo`;
+  window.scrollTo(0, 0);
+  wireScroll();
+}
+
 /** The documentation: for everyone, signed in or not. #/docs/<page>[/<section>]. */
 let docSpy: IntersectionObserver | null = null;
 let docClickWired = false;
@@ -1342,6 +1351,11 @@ async function route() {
   const seq = ++routeSeq;
   if (recovering) return newPasswordScreen();
   const legal = location.hash.split("/")[1] as LegalPage | undefined;
+  if (location.hash.split("/")[1] === "compare") {
+    stopListening();
+    counterView("public");
+    return comparePage();
+  }
   if (legal && LEGAL_PAGES.includes(legal)) {
     stopListening();
     counterView("public");
@@ -1437,7 +1451,8 @@ async function route() {
 // them as #/privacy.
 {
   const path = location.pathname.replace(/^\/|\/$/g, "").replace(/\.html$/, "") as LegalPage;
-  if (!location.hash && LEGAL_PAGES.includes(path)) window.history.replaceState(null, "", `/#/${path}${location.search}`);
+  if (!location.hash && (LEGAL_PAGES.includes(path) || (path as string) === "compare"))
+    window.history.replaceState(null, "", `/#/${path}${location.search}`);
 }
 window.addEventListener("hashchange", () => void route());
 // The agent tabs and copy buttons, wherever the connect card is drawn.

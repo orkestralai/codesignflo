@@ -35,6 +35,7 @@ export function footerHtml(): string {
         <li><a href="#/" data-scroll="how">How it works</a></li>
         <li><a href="#/" data-scroll="start">Get started</a></li>
         <li><a href="#/" data-scroll="pricing">Pricing</a></li>
+        <li><a href="/compare">Compare</a></li>
         <li><a href="#/docs/designers">Docs for designers</a></li>
         <li><a href="#/docs/developers">Docs for developers</a></li>
         <li><a href="#/" data-scroll="faq">Good to know</a></li>

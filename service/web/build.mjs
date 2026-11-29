@@ -34,7 +34,7 @@ async function prerender(out, service) {
   const tmp = `${out}/.prerender.mjs`;
   await esbuild.build({
     stdin: {
-      contents: `export { landingHtml } from "./src/landing.ts"; export { legalHtml, LEGAL_PAGES, LEGAL_TITLES } from "./src/legal.ts"; export { FIRST_PROMPT } from "./src/agents.ts";`,
+      contents: `export { landingHtml } from "./src/landing.ts"; export { legalHtml, LEGAL_PAGES, LEGAL_TITLES } from "./src/legal.ts"; export { compareHtml, COMPARE_TITLE } from "./src/compare.ts"; export { FIRST_PROMPT } from "./src/agents.ts";`,
       resolveDir: here("."),
       loader: "ts",
     },
@@ -69,6 +69,7 @@ async function prerender(out, service) {
   const title = /<title>([^<]*)<\/title>/.exec(shell)?.[1] ?? "CoDesignFlo";
   writeFileSync(`${out}/index.html`, page(landing, title, "/"));
   for (const p of m.LEGAL_PAGES) writeFileSync(`${out}/${p}.html`, page(m.legalHtml(p), `${m.LEGAL_TITLES[p]} — CoDesignFlo`, `/${p}`));
+  writeFileSync(`${out}/compare.html`, page(m.compareHtml(), `${m.COMPARE_TITLE} — CoDesignFlo`, "/compare"));
 }
 
 function serviceFromEnv(env = process.env) {

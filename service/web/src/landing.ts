@@ -294,7 +294,7 @@ export function landingHtml(c: LandingConfig): string {
         <a class="lp-refer-terms" href="/terms">Terms</a>
       </div>
       <p class="lp-vat">${VAT_NOTE}</p>
-      <p class="lp-vat">Prices are for the hosted service. On your own server, CoDesignFlo is free: no seats, no limits. <a href="#selfhost" data-scroll="selfhost">Self-hosting</a></p>
+      <p class="lp-vat">Prices are for the hosted service. On your own server, CoDesignFlo is free: no seats, no limits. <a href="#selfhost" data-scroll="selfhost">Self-hosting</a> · <a href="/compare">How it compares</a></p>
     </div>
   </section>
 
