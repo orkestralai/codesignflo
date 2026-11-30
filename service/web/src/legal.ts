@@ -49,6 +49,8 @@ export function footerHtml(): string {
         <span>Brought to you by</span>
         <span class="lp-footer-org"><img src="/orkestralai.svg" alt="" width="36" height="36">OrkestralAI</span>
       </a>
+      <!-- Fazier's launch badge, served from here (loading it from Fazier would send every visitor's address to them). -->
+      <a class="lp-footer-badge" href="https://fazier.com/launches/codesignflo.com" target="_blank" rel="noopener"><img src="/badges/fazier-featured.svg" width="250" height="59" alt="Featured on Fazier"></a>
     </div>
     <div>
       <p class="lp-footer-head">Explore</p>
