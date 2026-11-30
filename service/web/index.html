@@ -242,8 +242,10 @@
       .lp-footer-org { display: inline-flex; align-items: center; gap: 12px; color: #fff; font-size: 15px; letter-spacing: 0.14em; }
       .lp-footer-org img { background: #fff; border-radius: 10px; padding: 2px; display: block; }
       .lp-footer-by:hover .lp-footer-org { color: #93c5fd; }
-      .lp-featured { background: var(--paper); padding: 88px 0 96px; }
-      .lp-featured-box { position: relative; background: #fff; border: 3px solid var(--ink); box-shadow: 10px 10px 0 var(--blue); padding: 44px 32px 34px; }
+      .lp-featured { background: var(--paper); padding: 28px 0 96px; }
+      /* Right after the last section (the FAQ and its Discord box, or a legal page): one gap, not two paddings. */
+      .lp-section:has(+ .lp-featured) { padding-bottom: 28px; }
+      .lp-featured-box { position: relative; max-width: 980px; margin: 0 auto; background: #fff; border: 3px solid var(--ink); box-shadow: 10px 10px 0 var(--blue); padding: 44px 32px 34px; }
       .lp-featured-stamp { position: absolute; top: -17px; left: 22px; background: #fff; color: var(--ink); border: 2px solid var(--ink);
         padding: 6px 12px; transform: rotate(-3deg); box-shadow: 4px 4px 0 var(--ink);
         font: 900 13px/1 "Space Grotesk", Inter, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; }
@@ -252,7 +254,7 @@
       .lp-featured-row a:hover, .lp-featured-row a:focus-visible { transform: translateY(-3px); }
       .lp-featured-row img { display: block; height: 44px; width: auto; max-width: 100%; }
       @media (max-width: 720px) {
-        .lp-featured { padding: 64px 0 72px; }
+        .lp-featured { padding: 24px 0 72px; }
         .lp-featured-box { padding: 40px 18px 26px; box-shadow: 6px 6px 0 var(--blue); }
         .lp-featured-row { gap: 16px 20px; }
         .lp-featured-row img { height: 36px; }
