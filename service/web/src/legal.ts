@@ -49,6 +49,7 @@ const FEATURED: { name: string; href: string; img: string; w: number; h: number;
   // "Launching soon" until the TinyLaunch launch (11 Dec): then their "launched" badge and our launch page's link.
   { name: "TinyLaunch", href: "https://tinylaunch.com", img: "/badges/tinylaunch-launching-soon.svg", w: 619, h: 188, alt: "Launching soon on TinyLaunch" },
   { name: "TinyShelf", href: "https://www.tinyshelf.co/?ref=codesignflo.com", img: "/badges/tinyshelf-featured.svg", w: 216, h: 64 },
+  { name: "Twelve Tools", href: "https://twelve.tools", img: "/badges/twelvetools-featured.svg", w: 200, h: 54 },
 ];
 
 /** The "Featured on" strip, or nothing while there's no listing to show. */
@@ -56,11 +57,13 @@ export function featuredHtml(): string {
   if (!FEATURED.length) return "";
   return `<section class="lp-featured" aria-label="Featured on">
   <div class="lp-container">
-    <p class="lp-featured-head">Featured on</p>
+    <div class="lp-featured-box">
+    <span class="lp-featured-stamp">As featured on</span>
     <div class="lp-featured-row">${FEATURED.map(
       (f) =>
         `<a href="${f.href}" target="_blank" rel="noopener"><img src="${f.img}" width="${f.w}" height="${f.h}" alt="${f.alt ?? `Featured on ${f.name}`}" loading="lazy"></a>`,
     ).join("")}</div>
+    </div>
   </div>
 </section>`;
 }

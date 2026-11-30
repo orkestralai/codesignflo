@@ -242,12 +242,21 @@
       .lp-footer-org { display: inline-flex; align-items: center; gap: 12px; color: #fff; font-size: 15px; letter-spacing: 0.14em; }
       .lp-footer-org img { background: #fff; border-radius: 10px; padding: 2px; display: block; }
       .lp-footer-by:hover .lp-footer-org { color: #93c5fd; }
-      .lp-featured { background: var(--blue); padding: 36px 0; }
-      .lp-featured-head { margin: 0 0 16px; text-align: center; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.16em; color: rgba(255,255,255,0.8); }
-      .lp-featured-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px 22px; }
+      .lp-featured { background: var(--paper); padding: 88px 0 96px; }
+      .lp-featured-box { position: relative; background: #fff; border: 3px solid var(--ink); box-shadow: 10px 10px 0 var(--blue); padding: 44px 32px 34px; }
+      .lp-featured-stamp { position: absolute; top: -17px; left: 22px; background: #fff; color: var(--ink); border: 2px solid var(--ink);
+        padding: 6px 12px; transform: rotate(-3deg); box-shadow: 4px 4px 0 var(--ink);
+        font: 900 13px/1 "Space Grotesk", Inter, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; }
+      .lp-featured-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 20px 36px; }
       .lp-featured-row a { display: block; transition: transform 0.18s; }
-      .lp-featured-row a:hover { transform: translateY(-2px); }
+      .lp-featured-row a:hover, .lp-featured-row a:focus-visible { transform: translateY(-3px); }
       .lp-featured-row img { display: block; height: 44px; width: auto; max-width: 100%; }
+      @media (max-width: 720px) {
+        .lp-featured { padding: 64px 0 72px; }
+        .lp-featured-box { padding: 40px 18px 26px; box-shadow: 6px 6px 0 var(--blue); }
+        .lp-featured-row { gap: 16px 20px; }
+        .lp-featured-row img { height: 36px; }
+      }
       .lp-footer-head { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.16em; color: rgba(255,255,255,0.45); margin: 0 0 18px; }
       .lp-footer ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
       .lp-footer ul a { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: rgba(255,255,255,0.75) !important; }
