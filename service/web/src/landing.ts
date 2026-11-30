@@ -82,7 +82,7 @@ const LOOP = [
 
 /** The demo video: the developer ships, the designer fixes the look, the code follows. Loaded only when played. */
 /** The ticker under the hero: the Day to day titles (the same words as further down, so it's decorative). */
-const TICKER = ["Live follows the code", "Designs go to the code", "Nothing gets lost", "Everyone knows who's on what", "Branch previews", "Your components, linked"];
+const TICKER = ["Only what changed is redrawn", "Only your change reaches the code", "Your branches, in Figma", "Nothing gets lost", "Everyone knows who's on what", "Your components, linked"];
 
 const PREVIEW = `<div class="lp-product">
   <video controls playsinline preload="none" poster="/demo-poster.jpg" aria-label="CoDesignFlo demo: a developer ships a badge, the designer fixes its colour in Figma, and the code follows">
@@ -112,7 +112,7 @@ export function landingHtml(c: LandingConfig): string {
     <div class="lp-container">
       <p class="lp-eyebrow lp-boxed">Design and code, in one loop</p>
       <h1 class="lp-title"><span class="lp-line">Your app in Figma.</span> <span class="lp-line lp-hl-text">Your designs in code.</span></h1>
-      <p class="lp-lead">Your developers ship faster than you design? Let them. What they build lands in Figma, you fix the look, and their coding agent builds your fix.</p>
+      <p class="lp-lead">Your developers ship faster than you design? Let them. Each commit updates just the components that changed in Figma, branch by branch like your repo; you fix the look, and their coding agent gets exactly your change.</p>
       <div class="lp-cta">
         <a class="lp-button lp-big" href="#start" data-scroll="start">Try it free</a>
         <a class="lp-button lp-big lp-outline" href="#selfhost" data-scroll="selfhost">Run it yourself</a>
@@ -134,7 +134,7 @@ export function landingHtml(c: LandingConfig): string {
       <div class="lp-head">
         <p class="lp-eyebrow">About</p>
         <h2 class="lp-title-sm">What CoDesignFlo <span class="lp-hl-text">is.</span></h2>
-        <p class="lp-lead">A collaboration tool for software teams. What the developers build is drawn in Figma from the code; what the designers change goes back to the code, as instructions their coding agent builds.</p>
+        <p class="lp-lead">A collaboration tool for software teams that tracks changes on both sides. What the developers build is redrawn in Figma only where the code changed; what the designers change goes back to the code as exactly that change, for their coding agent to build. Feature branches show up in Figma as they do in your repo.</p>
       </div>
       <div class="lp-grid lp-three lp-about">
         <div class="lp-card lp-lift"><p class="lp-eyebrow lp-blue-text">Who it's for</p><h3>Teams that code with AI and design in Figma</h3><p>Product teams, agencies and freelancers.</p></div>
@@ -162,11 +162,11 @@ export function landingHtml(c: LandingConfig): string {
         <h2 class="lp-title-sm">No more <span class="lp-hl-text">handoff.</span></h2>
       </div>
       <div class="lp-grid lp-three">
-        <div class="lp-card lp-lift"><p class="lp-eyebrow lp-blue-text">Code → Figma</p><h3>Live follows the code</h3><p>Commit on the Live branch and Live updates in Figma: new components appear, changed pages are redrawn, and each page carries a screenshot of the app as the browser draws it, to compare.</p></div>
-        <div class="lp-card lp-lift"><p class="lp-eyebrow lp-blue-text">Figma → code</p><h3>Designs go to the code</h3><p>The designer sends a proposal; the developer reviews it with their agent, one design at a time, and builds it. Questions go back to the designer from inside the agent.</p></div>
+        <div class="lp-card lp-lift"><p class="lp-eyebrow lp-blue-text">Code → Figma</p><h3>Only what changed is redrawn</h3><p>Each commit on the Live branch updates Live component by component: new ones appear, changed ones are redrawn only where they changed, and the rest stay untouched. Each page carries a screenshot of the app as the browser draws it, to compare.</p></div>
+        <div class="lp-card lp-lift"><p class="lp-eyebrow lp-blue-text">Figma → code</p><h3>Only your change reaches the code</h3><p>The designer sends a proposal, and the agent gets just what changed: a padding, a colour as a token, a layer. It builds that, and each sync checks it's in. Questions go back to the designer from inside the agent.</p></div>
         <div class="lp-card lp-lift"><p class="lp-eyebrow lp-blue-text">Both ways</p><h3>Nothing gets lost</h3><p>Hand-made tweaks in Live can be kept as design. Clashes between a proposal and code that moved meanwhile are flagged, with the designer's version winning by default.</p></div>
         <div class="lp-card lp-lift"><p class="lp-eyebrow lp-blue-text">Teams</p><h3>Everyone knows who's on what</h3><p>Designers and developers each sign in with their own account. One designer works on a component at a time, developers say what they're building, and everyone hears about it by email or Slack.</p></div>
-        <div class="lp-card lp-lift"><p class="lp-eyebrow lp-blue-text">Before merging</p><h3>Branch previews</h3><p>Show a feature branch in Figma before it's merged: only what differs from Live, in its own section beside it. It goes away once the branch is merged.</p></div>
+        <div class="lp-card lp-lift"><p class="lp-eyebrow lp-blue-text">Branches</p><h3>Your branches, in Figma</h3><p>Connect a feature branch and it gets its own lane beside Live, kept up to date as the branch moves: only what differs from Live, so the designer reviews it before it's merged. Merge it and the lane goes.</p></div>
         <div class="lp-card lp-lift"><p class="lp-eyebrow lp-blue-text">Design system</p><h3>Your components, linked</h3><p>Link your Figma components to the code's: Live's pages are drawn with yours, and each pair shows where your design and the app differ.</p></div>
       </div>
     </div>
