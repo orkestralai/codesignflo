@@ -54,6 +54,7 @@ const FEATURED: { name: string; href: string; img: string; w: number; h: number;
   { name: "TinyShelf", href: "https://www.tinyshelf.co/?ref=codesignflo.com", img: "/badges/tinyshelf-featured.svg", w: 216, h: 64 },
   { name: "Twelve Tools", href: "https://twelve.tools", img: "/badges/twelvetools-featured.svg", w: 200, h: 54 },
   { name: "SaaS Hunt", href: "https://saashunt.site", img: "https://saashunt.site/images/badges/listed-light.svg", w: 280, h: 72, alt: "Listed on SaaS Hunt" },
+  { name: "CuratedAIBox", href: "https://curatedaibox.com/?ref=badge", img: "/badges/curatedaibox-featured.svg", w: 220, h: 60 },
 ];
 
 /** The "Featured on" strip, or nothing while there's no listing to show. */
