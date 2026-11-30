@@ -112,7 +112,7 @@ export function landingHtml(c: LandingConfig): string {
     <div class="lp-container">
       <p class="lp-eyebrow lp-boxed">Design and code, in one loop</p>
       <h1 class="lp-title"><span class="lp-line">Your app in Figma.</span> <span class="lp-line lp-hl-text">Your designs in code.</span></h1>
-      <p class="lp-lead">Your developers ship faster than you design? Let them. Each commit updates just the components that changed in Figma, branch by branch like your repo; you fix the look, and their coding agent gets exactly your change.</p>
+      <p class="lp-lead">Your developers ship faster than you design? Let them. What they build lands in Figma, you fix the look, and their coding agent builds your fix.</p>
       <div class="lp-cta">
         <a class="lp-button lp-big" href="#start" data-scroll="start">Try it free</a>
         <a class="lp-button lp-big lp-outline" href="#selfhost" data-scroll="selfhost">Run it yourself</a>
