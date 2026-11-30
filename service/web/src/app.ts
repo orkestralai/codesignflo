@@ -1351,6 +1351,8 @@ const ADMIN_HOST = !SELFHOST && location.hostname.startsWith("admin.");
 let routeSeq = 0;
 async function route() {
   const seq = ++routeSeq;
+  // The "not found" page (served with status 404 for an unknown address): it stays as written, with its links.
+  if (!location.hash && document.querySelector("#app > .lp-404")) return;
   if (recovering) return newPasswordScreen();
   const legal = location.hash.split("/")[1] as LegalPage | undefined;
   if (location.hash.split("/")[1] === "compare") {
@@ -1454,6 +1456,9 @@ async function route() {
 {
   const path = location.pathname.replace(/^\/|\/$/g, "").replace(/\.html$/, "") as LegalPage;
   if (!location.hash && (LEGAL_PAGES.includes(path) || (path as string) === "compare"))
+    window.history.replaceState(null, "", `/#/${path}${location.search}`);
+  // /signin and /connect (the addresses written-out pages link to): the app's pages.
+  if (!location.hash && (path === ("signin" as string) || path === ("connect" as string)))
     window.history.replaceState(null, "", `/#/${path}${location.search}`);
   // /docs/<page> (the address search engines know): the docs page, as #/docs/<page>.
   const doc = /^docs(?:\/([a-z0-9-]+))?$/.exec(path)?.[1] ?? (path === ("docs" as string) ? "overview" : undefined);

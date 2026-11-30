@@ -37,7 +37,7 @@ async function prerender(out, service) {
   const tmp = `${out}/.prerender.mjs`;
   await esbuild.build({
     stdin: {
-      contents: `export { landingHtml } from "./src/landing.ts"; export { legalHtml, LEGAL_PAGES, LEGAL_TITLES } from "./src/legal.ts"; export { compareHtml, COMPARE_TITLE } from "./src/compare.ts"; export { FIRST_PROMPT } from "./src/agents.ts"; export { docHtml, docPages } from "./src/docs.ts";`,
+      contents: `export { landingHtml } from "./src/landing.ts"; export { legalHtml, LEGAL_PAGES, LEGAL_TITLES } from "./src/legal.ts"; export { compareHtml, COMPARE_TITLE } from "./src/compare.ts"; export { FIRST_PROMPT } from "./src/agents.ts"; export { docHtml, docPages } from "./src/docs.ts"; export { page as legalSection, siteHeaderHtml, footerHtml } from "./src/legal.ts";`,
       resolveDir: here("."),
       loader: "ts",
     },
@@ -55,7 +55,7 @@ async function prerender(out, service) {
   const attr = (t) => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   // In the written-out pages, the app's in-page addresses (#/docs/…, #/privacy) become real ones, which crawlers
   // follow; the app, once it starts, draws its own pages with #/ links as before.
-  const realLinks = (html) => html.replace(/href="#\/(docs\/[a-z0-9-]+|privacy|terms|impressum|cookies|security|compare)"/g, 'href="/$1"');
+  const realLinks = (html) => html.replace(/href="#\/(docs\/[a-z0-9-]+|privacy|terms|impressum|cookies|security|compare|signin|connect)"/g, 'href="/$1"');
   const page = (drawn, title, path, description, extraHead = "") => {
     // Marked: index.html hides it when the app is about to draw another page (see its first script).
     const body = realLinks(drawn.replace(/^<div class="(lp|dx)">/, '<div class="$1" data-prerendered>'));
@@ -74,8 +74,8 @@ async function prerender(out, service) {
     if (extraHead) html = html.replace("</head>", () => `${extraHead}\n  </head>`);
     if (!html.includes(body)) throw new Error("index.html has no <main id=\"app\"> to prerender into");
     const said = /<meta name="description" content="([^"]*)"/.exec(html)?.[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&") ?? "";
-    if (said.length < 25 || said.length > 160)
-      throw new Error(`${path}: its description is ${said.length} characters; search engines want 25 to 160 ("${said.slice(0, 60)}…")`);
+    if (said.length < 70 || said.length > 160)
+      throw new Error(`${path}: its description is ${said.length} characters; search engines want 70 to 160 ("${said.slice(0, 60)}…")`);
     return html;
   };
   const landing = m.landingHtml({
@@ -97,8 +97,30 @@ async function prerender(out, service) {
   writeFileSync(`${out}/compare.html`, page(m.compareHtml(), `${m.COMPARE_TITLE} — CoDesignFlo`, "/compare", compareDescription));
   const docs = m.docPages({ mcpUrl });
   mkdirSync(`${out}/docs`, { recursive: true });
+  // A summary alone is often under 70 characters, which search engines treat as too short: it's followed by who
+  // that part of the docs is for.
+  const forWhom = {
+    "Getting started": "CoDesignFlo docs: Figma kept in sync with your code.",
+    "For designers": "CoDesignFlo docs for designers using the Figma plugin.",
+    "For developers": "CoDesignFlo docs for developers and their coding agents.",
+    "Teams and account": "CoDesignFlo docs: teams, billing and your account.",
+  };
   for (const d of docs)
-    writeFileSync(`${out}/docs/${d.slug}.html`, page(m.docHtml(d.slug, { mcpUrl }), `${d.title} — CoDesignFlo docs`, `/docs/${d.slug}`, d.summary));
+    writeFileSync(
+      `${out}/docs/${d.slug}.html`,
+      page(m.docHtml(d.slug, { mcpUrl }), `${d.title} — CoDesignFlo docs`, `/docs/${d.slug}`, `${d.summary} ${forWhom[d.group] ?? "From the CoDesignFlo docs."}`),
+    );
+  // Any other address: a real "not found" page, served with status 404 (see the Vercel routes).
+  const notFound = `<div class="lp lp-404">
+  ${m.siteHeaderHtml()}
+  ${m.legalSection("Error 404", "Page not", "found", `<p>This page doesn't exist, or it moved. Here's where to go instead:</p>
+    <p class="lp-404-links"><a class="lp-button" href="/">Home</a><a class="lp-button lp-outline" href="/docs/overview">Docs</a><a class="lp-button lp-outline" href="/compare">Compare</a></p>`)}
+  ${m.footerHtml()}
+</div>`;
+  writeFileSync(
+    `${out}/404.html`,
+    page(notFound, "Page not found — CoDesignFlo", "/404", "This page doesn't exist on codesignflo.com. Find CoDesignFlo's home page, docs and comparison from here.", '    <meta name="robots" content="noindex" />'),
+  );
   writeFileSync(`${out}/sitemap.xml`, sitemap(site, ["/", "/compare", ...docs.map((d) => `/docs/${d.slug}`), ...m.LEGAL_PAGES.map((p) => `/${p}`)]));
   writeFileSync(`${out}/llms.txt`, llmsTxt(site, mcpUrl, docs));
   writeFileSync(`${out}/llms-full.txt`, llmsFull(site, docs));

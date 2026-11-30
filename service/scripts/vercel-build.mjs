@@ -161,7 +161,10 @@ writeFileSync(
         // The docs, one page per address.
         { src: "^/docs/?$", dest: "/docs/overview.html" },
         { src: "^/docs/([a-z0-9-]+)/?$", dest: "/docs/$1.html" },
-        { src: "^/(?!mcp|api/|\\.well-known/).*$", dest: "/index.html" },
+        // The app's own pages with a real address (the app shows them as #/signin, #/connect).
+        { src: "^/(signin|connect)/?$", dest: "/index.html" },
+        // Anything else: the "not found" page, with status 404 (it was the home page with 200, a "soft 404").
+        { src: "^/(?!mcp|api/|\\.well-known/).*$", dest: "/404.html", status: 404 },
       ],
       crons: [{ path: "/api/notify", schedule: "0 8 * * *" }],
     },

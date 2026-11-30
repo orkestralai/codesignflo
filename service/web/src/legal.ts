@@ -15,7 +15,7 @@ export const LEGAL_TITLES: Record<LegalPage, string> = {
 };
 
 const CONTACT = "contact@orkestralai.com";
-const UPDATED = "Last updated: November 28th, 2026";
+const UPDATED = "Last updated: November 30th, 2026";
 const mail = `<a href="mailto:${CONTACT}">${CONTACT}</a>`;
 
 /** The public site's GitHub repository (the header's GitHub link). */
@@ -29,12 +29,14 @@ export function siteHeaderHtml(): string {
   return `<header class="lp-top">
     <a href="#/" class="lp-brand">${logoSvg(26)}CoDesignFlo</a>
     <span class="grow"></span>
+    <nav class="lp-top-nav" aria-label="Main">
     <a href="#how" data-scroll="how" class="lp-nav">How it works</a>
     <a href="#selfhost" data-scroll="selfhost" class="lp-nav lp-nav-wide">Self-host</a>
     <a href="#start" data-scroll="start" class="lp-nav">Get started</a>
     <a href="#pricing" data-scroll="pricing" class="lp-nav">Pricing</a>
     <a href="${REPO_URL}" target="_blank" rel="noopener" class="lp-nav lp-nav-wide">GitHub</a>
     <a href="#/docs/designers" class="lp-nav">Docs</a>
+    </nav>
     <a href="#/signin" class="lp-button lp-small">Sign in</a>
   </header>`;
 }
@@ -42,7 +44,8 @@ export function siteHeaderHtml(): string {
 /**
  * Where CoDesignFlo is listed, shown above the footer: only real listings, each linking to our own page there. The
  * badge images are copies served from codesignflo.com (loading them from those sites would send every visitor's
- * address to them before any consent); add one to public/badges/ and a line here.
+ * address to them before any consent); add one to public/badges/ and a line here. SaaS Hunt's is the exception: its
+ * listing checks for its own image address, so it loads from saashunt.site (named in the privacy policy).
  */
 const FEATURED: { name: string; href: string; img: string; w: number; h: number; alt?: string }[] = [
   { name: "Fazier", href: "https://fazier.com/launches/codesignflo.com", img: "/badges/fazier-featured.svg", w: 182, h: 43 },
@@ -50,7 +53,7 @@ const FEATURED: { name: string; href: string; img: string; w: number; h: number;
   { name: "TinyLaunch", href: "https://tinylaunch.com", img: "/badges/tinylaunch-launching-soon.svg", w: 619, h: 188, alt: "Launching soon on TinyLaunch" },
   { name: "TinyShelf", href: "https://www.tinyshelf.co/?ref=codesignflo.com", img: "/badges/tinyshelf-featured.svg", w: 216, h: 64 },
   { name: "Twelve Tools", href: "https://twelve.tools", img: "/badges/twelvetools-featured.svg", w: 200, h: 54 },
-  { name: "SaaS Hunt", href: "https://saashunt.site", img: "/badges/saashunt-listed.svg", w: 280, h: 72, alt: "Listed on SaaS Hunt" },
+  { name: "SaaS Hunt", href: "https://saashunt.site", img: "https://saashunt.site/images/badges/listed-light.svg", w: 280, h: 72, alt: "Listed on SaaS Hunt" },
 ];
 
 /** The "Featured on" strip, or nothing while there's no listing to show. */
@@ -77,10 +80,10 @@ export function footerHtml(): string {
       <p class="lp-footer-tagline">Your app in Figma, always as built. Your designs in code, through your coding agent.</p>
       <a class="lp-footer-by" href="https://orkestralai.com" target="_blank" rel="noreferrer">
         <span>Brought to you by</span>
-        <span class="lp-footer-org"><img src="/orkestralai.svg" alt="" width="36" height="36">OrkestralAI</span>
+        <span class="lp-footer-org"><img src="/orkestralai.svg" alt="" width="36" height="36" loading="lazy">OrkestralAI</span>
       </a>
     </div>
-    <div>
+    <nav aria-label="Explore">
       <p class="lp-footer-head">Explore</p>
       <ul>
         <li><a href="#/" data-scroll="how">How it works</a></li>
@@ -92,8 +95,8 @@ export function footerHtml(): string {
         <li><a href="#/" data-scroll="faq">Good to know</a></li>
         <li><a href="#/signin">Sign in</a></li>
       </ul>
-    </div>
-    <div>
+    </nav>
+    <nav aria-label="Connect">
       <p class="lp-footer-head">Connect</p>
       <ul>
         <li><a href="mailto:${CONTACT}">Contact us</a></li>
@@ -101,8 +104,8 @@ export function footerHtml(): string {
         <li><a href="https://linkedin.com/company/orkestral-ai" target="_blank" rel="noreferrer">LinkedIn</a></li>
         <li><a href="https://orkestralai.com" target="_blank" rel="noreferrer">OrkestralAI</a></li>
       </ul>
-    </div>
-    <div>
+    </nav>
+    <nav aria-label="Legal">
       <p class="lp-footer-head">Legal</p>
       <ul>
         <li><a href="/privacy">Privacy policy</a></li>
@@ -112,7 +115,7 @@ export function footerHtml(): string {
         <li><a href="/cookies" data-consent-open>Cookie settings</a></li>
         <li><a href="/security">Security</a></li>
       </ul>
-    </div>
+    </nav>
   </div>
   <div class="lp-container lp-footer-bottom">
     <span>&copy; ${new Date().getFullYear()} OrkestralAI. All rights reserved.</span>
@@ -187,13 +190,14 @@ function privacy(): string {
       "<b>Service providers</b> that run CoDesignFlo for us under data processing agreements: Supabase (database, sign-in and file storage), Vercel (website and service hosting), Stripe (payments; Stripe is also responsible on its own for payment and fraud checks) and Google (Google Workspace: sending our invitation and notification emails).",
       "<b>Figma and GitHub</b>, only to sign you in, under their own privacy policies.",
       "<b>ship-or-die.com</b>, only if you allow visit counting (section 7). Vercel counts visits too, as our hosting provider, only if you allow it.",
+      "<b>SaaS Hunt</b> (saashunt.site): the \"Listed on SaaS Hunt\" badge above the footer of our public pages loads its image from their server, which receives your IP address and the address of the page you're on.",
       "<b>Ollama</b> (Ollama, Inc., United States), only if you write in the chat assistant: your messages and the conversation so far, to generate the answers.",
       "Authorities or others where the law requires it, or to protect our rights, or in connection with a merger, acquisition or sale of assets.",
     ])}
     <p><b>Where it's processed:</b> your account and project data are stored and processed in the EU: the database and file storage with Supabase in Ireland (AWS eu-west-1), and the service with Vercel in Dublin. Emails are sent through Google's servers, Stripe processes payments in the EU and the United States, and the website's static pages are delivered from Vercel's network nearest to you.</p>
     <p>We don't sell your information. Some providers process data outside the European Economic Area, in particular in the United States. Where they do, transfers rely on the EU–US Data Privacy Framework or on the European Commission's Standard Contractual Clauses.</p>
     <h2>7. Cookies, browser storage and visit counting</h2>
-    <p>CoDesignFlo sets no cookies. The website keeps only what it needs to work in your browser's storage: your sign-in and your choices. The fonts are served from codesignflo.com itself. The chat assistant on the home page loads from orkestralai.com, and stores a random visitor identifier there only once you open it. With your consent, the website also counts page views with Vercel Web Analytics and ship-or-die.com (no cookies, no identifiers; they receive the page, the referring site and campaign tags, and see your IP address), and remembers where your visit came from until you create an account. See <a href="/cookies">Cookies and storage</a> for every item, and change your choice any time with <a href="/cookies" data-consent-open>Cookie settings</a>.</p>
+    <p>CoDesignFlo sets no cookies. The website keeps only what it needs to work in your browser's storage: your sign-in and your choices. The fonts are served from codesignflo.com itself. One image is not: the "Listed on SaaS Hunt" badge above the footer of the public pages loads from saashunt.site, which receives your IP address and the page's address (any cookies it sets are under their own policy). The chat assistant on the home page loads from orkestralai.com, and stores a random visitor identifier there only once you open it. With your consent, the website also counts page views with Vercel Web Analytics and ship-or-die.com (no cookies, no identifiers; they receive the page, the referring site and campaign tags, and see your IP address), and remembers where your visit came from until you create an account. See <a href="/cookies">Cookies and storage</a> for every item, and change your choice any time with <a href="/cookies" data-consent-open>Cookie settings</a>.</p>
     <h2>8. How long we keep it</h2>
     ${list([
       "Account and project data: while your account or the project exists. When you ask us to delete your account, we erase its data within 30 days, except what other members of a shared project still need (such as the history of what you did there) and what the law requires us to keep.",
@@ -247,6 +251,7 @@ function cookies(): string {
     ${list([
       "<b>Signing in</b> with Figma, Google or GitHub happens on their websites, with their own cookies.",
       "<b>Paying</b> happens on Stripe's checkout and billing pages, with Stripe's own cookies (used for payments and fraud prevention).",
+      "<b>The \"Listed on SaaS Hunt\" badge</b> above the footer of the public pages loads from saashunt.site, which receives your IP address and the page's address; any cookies it sets are under SaaS Hunt's own policy.",
       "<b>The Figma plugin</b> keeps your sign-in in Figma's plugin storage on your device.",
       "<b>The command-line tool</b> keeps your sign-in in a file in your home folder.",
     ])}
