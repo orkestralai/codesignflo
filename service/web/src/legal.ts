@@ -39,8 +39,34 @@ export function siteHeaderHtml(): string {
   </header>`;
 }
 
+/**
+ * Where CoDesignFlo is listed, shown above the footer: only real listings, each linking to our own page there. The
+ * badge images are copies served from codesignflo.com (loading them from those sites would send every visitor's
+ * address to them before any consent); add one to public/badges/ and a line here.
+ */
+const FEATURED: { name: string; href: string; img: string; w: number; h: number; alt?: string }[] = [
+  { name: "Fazier", href: "https://fazier.com/launches/codesignflo.com", img: "/badges/fazier-featured.svg", w: 182, h: 43 },
+  // "Launching soon" until the TinyLaunch launch (11 Dec): then their "launched" badge and our launch page's link.
+  { name: "TinyLaunch", href: "https://tinylaunch.com", img: "/badges/tinylaunch-launching-soon.svg", w: 619, h: 188, alt: "Launching soon on TinyLaunch" },
+  { name: "TinyShelf", href: "https://www.tinyshelf.co/?ref=codesignflo.com", img: "/badges/tinyshelf-featured.svg", w: 216, h: 64 },
+];
+
+/** The "Featured on" strip, or nothing while there's no listing to show. */
+export function featuredHtml(): string {
+  if (!FEATURED.length) return "";
+  return `<section class="lp-featured" aria-label="Featured on">
+  <div class="lp-container">
+    <p class="lp-featured-head">Featured on</p>
+    <div class="lp-featured-row">${FEATURED.map(
+      (f) =>
+        `<a href="${f.href}" target="_blank" rel="noopener"><img src="${f.img}" width="${f.w}" height="${f.h}" alt="${f.alt ?? `Featured on ${f.name}`}" loading="lazy"></a>`,
+    ).join("")}</div>
+  </div>
+</section>`;
+}
+
 export function footerHtml(): string {
-  return `<footer class="lp-footer">
+  return `${featuredHtml()}<footer class="lp-footer">
   <div class="lp-container lp-footer-grid">
     <div>
       <a href="#/" class="lp-brand lp-footer-brand">${logoSvg(26)}CoDesignFlo</a>
@@ -49,8 +75,6 @@ export function footerHtml(): string {
         <span>Brought to you by</span>
         <span class="lp-footer-org"><img src="/orkestralai.svg" alt="" width="36" height="36">OrkestralAI</span>
       </a>
-      <!-- Fazier's launch badge, served from here (loading it from Fazier would send every visitor's address to them). -->
-      <a class="lp-footer-badge" href="https://fazier.com/launches/codesignflo.com" target="_blank" rel="noopener"><img src="/badges/fazier-featured.svg" width="250" height="59" alt="Featured on Fazier"></a>
     </div>
     <div>
       <p class="lp-footer-head">Explore</p>
