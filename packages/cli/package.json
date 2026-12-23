@@ -1,6 +1,6 @@
 {
   "name": "@codesignflo/cli",
-  "version": "0.6.15",
+  "version": "0.6.17",
   "private": true,
   "type": "module",
   "bin": {
@@ -19,7 +19,7 @@
     "pixelmatch": "^7.2.0",
     "playwright": "1.65.0",
     "pngjs": "^7.0.0",
-    "ws": "^8.22.0",
+    "ws": "^8.23.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
