@@ -46,6 +46,8 @@ writeFileSync(
       private: false,
       type: "module",
       bin: { codesignflo: "dist/main.js" },
+      // The MCP Registry checks this against the entry's name (scripts/mcp-registry.json).
+      mcpName: "com.codesignflo/codesignflo",
       files: ["dist", "skills", "plugin-template", "README.md", "THIRD_PARTY.md", "LICENSE"],
       engines: { node: ">=22" },
       dependencies: Object.fromEntries(external.map((d) => [d, pkg.dependencies[d]])),

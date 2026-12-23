@@ -1,9 +1,16 @@
 // The documentation: a docs site in the usual shape (sections in a sidebar, one topic per page, "On this page",
 // search, previous / next). Public, signed in or not. Routes: #/docs/<page>[/<section>].
 import { agents } from "./agents.ts";
-import { FREE_SENDS, LAUNCH, launchOn, SEAT_EUR, seatPrice, VAT_NOTE } from "./pricing.ts";
 
-export type DocCtx = { mcpUrl: string };
+/**
+ * Where the docs are read: on a team's own server (box), its address is filled in; on codesignflo.com, which offers
+ * no hosted service, a stand-in address is shown.
+ */
+export type DocCtx = { mcpUrl: string; box?: boolean };
+/** The address the public docs show in place of the reader's own server. */
+export const EXAMPLE_SERVER = "https://your-server";
+const REPO = "https://github.com/orkestralai/codesignflo";
+const GUIDE = `<a href="${REPO}/blob/main/selfhost/GUIDE.md" target="_blank" rel="noopener">self-hosting guide</a>`;
 type Page = { slug: string; title: string; summary: string; body: (c: DocCtx) => string };
 type Group = { title: string; pages: Page[] };
 
@@ -56,29 +63,30 @@ ${table(
 )}
 ${h2("start", "Where to start")}
 ${cards([
+  ["self-hosting", "Run your own server", "Start CoDesignFlo for your team with Docker. Do this first."],
   ["designers", "Quickstart for designers", "Install the plugin, start a project and invite your developer."],
   ["developers", "Quickstart for developers", "Connect your coding agent and put your app in Figma."],
   ["how-it-works", "How it works", "The loop from code to Figma and back, step by step."],
   ["concepts", "Key concepts", "Live, proposals, claims, sync, previews: the words used in these docs."],
 ])}
-${h2("pricing", "Pricing")}
-<p>Developers are free. Designers: ${seatPrice()}, after their first ${FREE_SENDS} sends to dev, which are free. A seat is the designer's and works in every project; they pay for it, or someone pays for them. See ${link("billing", "Pricing and billing")}.</p>`,
+${h2("cost", "What it costs")}
+<p>Nothing. CoDesignFlo is open source and runs on your team's own server: no seats, no plans, no limits.</p>`,
       },
       {
         slug: "how-it-works",
         title: "How it works",
         summary: "The full loop: code to Figma, Figma to code, and closing.",
         body: () => `
-<p class="dx-lead">CoDesignFlo connects two places that never talk to each other directly: the developer's machine and the designer's Figma file. Everything goes through the CoDesignFlo service, so nobody has to be online at the same time.</p>
+<p class="dx-lead">CoDesignFlo connects two places that never talk to each other directly: the developer's machine and the designer's Figma file. Everything goes through your team's CoDesignFlo server, so nobody has to be online at the same time.</p>
 ${h2("code-to-figma", "1. Code → Figma: Live")}
 ${steps([
   `The developer (or their coding agent) runs ${ui("sync")} in the app's folder.`,
   "Sync builds the app's Storybook and opens every story in a headless browser on the developer's machine.",
   "For each story it reads what the browser drew (layout, text, styles, images) and compiles it into Figma layers: components with their variants, and full pages.",
-  "That compiled update is uploaded to the CoDesignFlo service. Your source code is never uploaded.",
+  "That compiled update is uploaded to your CoDesignFlo server. Your source code is never uploaded.",
   `The next time the Figma file is open with the plugin, the plugin applies the update to the ${ui("Live")} page. If the file is open right now, sync waits for it and reports how it went.`,
 ])}
-${note("note", "Why the file must be open", "Only a running plugin can change a Figma file (this is how Figma works on every plan). Updates wait safely on the service until someone opens the file with the plugin.")}
+${note("note", "Why the file must be open", "Only a running plugin can change a Figma file (this is how Figma works on every plan). Updates wait safely on your server until someone opens the file with the plugin.")}
 ${h2("figma-to-code", "2. Figma → code: proposals")}
 ${steps([
   `The designer ${ui("Claim")}s a component or page in Live. A copy appears on the ${ui("Proposals")} page.`,
@@ -101,30 +109,74 @@ ${table(
 )}`,
       },
       {
+        slug: "self-hosting",
+        title: "Run your own server",
+        summary: "Start CoDesignFlo for your team with Docker, on a laptop or a small server.",
+        body: () => `
+<p class="dx-lead">CoDesignFlo runs on a server of your own. One person starts it, once; designers and developers then connect to its address from their own computers.</p>
+${h2("where", "Where it can run")}
+${table(
+  ["Where", "Good for", "Others reach it by"],
+  [
+    ["Your own computer", "Trying it on your own", "Nobody else: keep <code>http://localhost:8080</code>"],
+    ["A laptop on the same network", "Two people in one place", "Its network name, e.g. <code>http://mac-mini.local:8080</code>"],
+    ["A laptop, anywhere", "Small teams, freelancer and client", "A private network such as Tailscale"],
+    ["A small cloud server", "Teams in different places", "Your own domain, with HTTPS set up automatically"],
+  ],
+)}
+<p>On a laptop, it works while the laptop is on and awake. You can move it to a server later.</p>
+${h2("needs", "What it needs")}
+${ul(["Docker with Compose v2.", "Node.js 22, for one setup script.", "About 1 GB of free memory and 6 GB of disk."])}
+${h2("start", "Start it")}
+${code(`git clone ${REPO}
+cd codesignflo/selfhost
+cp .env.example .env`, "bash")}
+<p>In ${c(".env")}, set ${c("PUBLIC_URL")} to the address your team will open. It's built into the Figma plugin and used by the CLI, so everyone uses the same one. Then:</p>
+${code(`node scripts/generate-keys.mjs
+docker compose pull
+docker compose up -d`, "bash")}
+<p>Open ${c("PUBLIC_URL")} and create the first account with the setup code ${c("generate-keys.mjs")} printed (${c("SETUP_CODE")} in ${c(".env")}). That account is the server's admin. To check it's healthy, open ${c("/healthz")} on the same address: it shows ${c('"ok":true')}.</p>
+${h2("people", "Let people in")}
+<p>Only people invited to a project can create an account. Without email set up, each invitation shows a sign-up code in ${ui("People")}: send it to the person yourself. With SMTP settings in ${c(".env")}, invitations and notifications are emailed.</p>
+<p>Then ${ui("Set up")}, in the server's web app, has what each person needs: the Figma plugin made for your server, and the commands for developers.</p>
+${h2("look-after", "Look after it")}
+${ul([
+  `<b>Update:</b> ${c("git pull")}, ${c("docker compose pull")}, then ${c("docker compose up -d")}. Designers download the plugin again from ${ui("Set up")}.`,
+  `<b>Back up:</b> ${c("sh scripts/backup.sh")} saves the database, the files and ${c(".env")}.`,
+  `<b>Stop:</b> ${c("docker compose down")} keeps your data. Adding ${c("-v")} deletes it.`,
+])}
+<p>The ${GUIDE} has the details: HTTPS, Tailscale, emails, restoring a backup and moving to another machine.</p>
+${h2("next", "Next")}
+${cards([
+  ["designers", "Quickstart for designers", "Install the plugin and start a project."],
+  ["developers", "Quickstart for developers", "Connect your coding agent and put your app in Figma."],
+])}`,
+      },
+      {
         slug: "designers",
         title: "Quickstart for designers",
         summary: "From installing the plugin to your first design sent, in ten minutes.",
-        body: () => `
-<p class="dx-lead">You'll install the plugin, start a project for your Figma file, invite your developer, and send your first design.</p>
-${note("tip", "Try the demo first", `In a new, empty Figma file, run the plugin, sign in and choose ${ui("Try a demo")}: a small shop's website arrives in Live with Alex, a simulated developer, and a step-by-step guide walks you through the whole loop in about ten minutes. Its sends don't count toward your free sends; ${ui("Quit demo")} removes everything it made.`)}
+        body: (x) => `
+<p class="dx-lead">You'll install the plugin, start a project for your Figma file, invite your developer, and send your first design. You need the address of your team's CoDesignFlo server; if there isn't one yet, see ${link("self-hosting", "Run your own server")}.</p>
+${note("tip", "Try the demo first", `In a new, empty Figma file, run the plugin, sign in and choose ${ui("Try a demo")}: a small shop's website arrives in Live with Alex, a simulated developer, and a step-by-step guide walks you through the whole loop in about ten minutes. ${ui("Quit demo")} removes everything it made.`)}
 ${h2("install", "1. Install the plugin")}
-<p>CoDesignFlo is a plugin for the Figma desktop app. Any Figma plan works, including the free one. Until it's in Figma Community, install it from the download:</p>
+<p>CoDesignFlo is a plugin for the Figma desktop app (macOS or Windows). Any Figma plan works, including the free one. Your server has its own copy of the plugin, with its address built in:</p>
 ${steps([
-  `<a href="/plugin.zip" download>Download the plugin</a> and unzip it somewhere it can stay (for example ${c("Documents/CoDesignFlo")}).`,
+  `${x.box ? `Open <a href="#/setup">Set up</a>` : `Open your server's address, sign in and go to ${ui("Set up")}`}. Download the plugin and unzip it somewhere it can stay (for example ${c("Documents/CoDesignFlo")}).`,
   `In the Figma desktop app, open any design file, then ${ui("Plugins › Development › Import plugin from manifest…")} and pick ${c("manifest.json")} in that folder.`,
   `Run it from ${ui("Plugins › Development › CoDesignFlo")}.`,
 ])}
-${note("tip", "Updates", "Download it again and replace the files in the same folder. No need to import it again: the next time you open the plugin, it's the new version.")}
+${note("tip", "Updates", "When your server is updated, download the plugin again and replace the files in the same folder. No need to import it again: the next time you open the plugin, it's the new version.")}
 ${h2("sign-in", "2. Sign in")}
 ${steps([
   `Open your Figma file and run the plugin. Click ${ui("Sign in")}.`,
-  "Your browser opens. Sign in the way the page offers (such as Google or a link by email) and approve the code the plugin shows. Nothing is typed into Figma.",
+  "Your browser opens on your server. Sign in and approve the code the plugin shows. Nothing is typed into Figma.",
   `Back in Figma, the plugin says ${ui("Signed in to CoDesignFlo")}.`,
 ])}
 ${h2("project", "3. Start a project")}
 <p>If a developer already invited you, the plugin finds your project by itself: choose ${ui("Use this file")}. Otherwise give the project a name and click ${ui("Start project")}. The plugin sets up the file (see ${link("figma-file", "Your Figma file")}).</p>
 ${h2("invite", "4. Invite your developer")}
-<p>Open ${ui("People")}, type your developer's email and click ${ui("Send invite")}. They get an email telling them how to connect their coding agent. ${ui("Your developer connects the code")} shows until they do; then ${ui("Your app arrives in Live")}, after their first sync.</p>
+<p>Open ${ui("People")}, type your developer's email and click ${ui("Send invite")}. If your server sends emails, they get one telling them how to connect their coding agent; if not, send them the server's address and the sign-up code shown there. ${ui("Your developer connects the code")} shows until they do; then ${ui("Your app arrives in Live")}, after their first sync.</p>
 ${h2("first", "5. Send your first design")}
 ${steps([
   `On the Live page, select a component or page and click ${ui("Claim")}. A copy goes to ${ui("Proposals › Active")}.`,
@@ -147,23 +199,28 @@ ${cards([
 <p class="dx-lead">You'll add CoDesignFlo to your coding agent, connect your app, and run the first sync. You don't need Figma.</p>
 ${h2("requirements", "Before you start")}
 ${ul([
+  `Your team's CoDesignFlo server and an account on it (see ${link("self-hosting", "Run your own server")}).`,
   "A React app in a git repository, with at least one commit.",
   `Storybook, with stories for your components (see ${link("stories", "Writing stories for Live")}).`,
   "Node.js on your machine (sync renders Storybook locally).",
   "A coding agent that supports remote MCP servers, or a terminal for the CLI.",
 ])}
-${h2("add", "1. Add CoDesignFlo to your agent")}
+${h2("cli", "1. Point the CLI at your server")}
+<p>Once per computer. Your agent runs the CLI for you when it syncs, so it needs to know your server too:</p>
+${code(`npx @codesignflo/cli connect ${x.mcpUrl.replace(/\/mcp$/, "")}
+npx @codesignflo/cli login`, "bash")}
+${h2("add", "2. Add CoDesignFlo to your agent")}
 <p>With Claude Code:</p>
 ${code(`claude mcp add --transport http --scope user codesignflo ${x.mcpUrl}`, "bash")}
-<p>Then run ${c("/mcp")} in Claude Code, choose ${c("codesignflo")} and sign in (the browser opens; continue with GitHub and click ${ui("Connect")}). Other agents: ${link("connect", "Connecting your agent")}.</p>
-${h2("connect", "2. Connect your app")}
+<p>Then run ${c("/mcp")} in Claude Code, choose ${c("codesignflo")} and sign in (the browser opens on your server; click ${ui("Connect")}). Other agents: ${link("connect", "Connecting your agent")}.</p>
+${h2("connect", "3. Connect your app")}
 <p>In your app's folder, tell your agent:</p>
 ${code("Connect this app to CoDesignFlo", "prompt")}
 <p>It identifies the repository, asks which branch should update Live, writes ${c(".codesignflo/config.json")} (commit it), and offers to invite your designer. If your designer started the project from Figma and invited you, it offers to connect your code to their project instead. Details: ${link("setup", "Setting up a project")}.</p>
-${h2("sync", "3. Sync")}
+${h2("sync", "4. Sync")}
 <p>Ask your agent to <b>sync</b>. It runs a command in your app's folder that builds Storybook, renders every story and uploads Live. The first sync takes a few minutes; later ones are faster.</p>
 ${note("tip", "Every commit, automatically", `Ask your agent to "update Live on every commit". See ${link("auto-update", "Live on every commit")}.`)}
-${h2("build", "4. Build what the designer sends")}
+${h2("build", "5. Build what the designer sends")}
 <p>Ask "what did the designer send?" (${c("status")}), then "review the designs with me" or "build the approved designs". See ${link("reviewing", "Reviewing designs")} and ${link("building", "Building designs")}.</p>`,
       },
       {
@@ -198,7 +255,7 @@ ${table(
     ["Designer", "Claim, send designs, answer questions, invite designers and developers."],
     ["Developer", "Connect the code, sync, review and build designs, invite designers and developers."],
     ["Admin", "Everything above, plus invite admins, rename the project and change its settings."],
-    ["Owner", "The person who started the project. Pays for its designers (see Pricing)."],
+    ["Owner", "The person who started the project."],
   ],
 )}`,
       },
@@ -276,7 +333,7 @@ ${h2("people", "People")}
 ${h2("guide", "Guide")}
 <p>The ${ui("Guide")} button at the top opens a checklist of what you can do with CoDesignFlo. ${ui("Show the checklist again")} brings it back after you've hidden it.</p>
 ${h2("notices", "Notices")}
-<p>The panel also shows when Live is updating (${ui("Updating Live from code")}), when your free sends to dev are running out, and when something needs the project's owner.</p>`,
+<p>The panel also shows when Live is updating (${ui("Updating Live from code")}), and when something needs the project's owner.</p>`,
       },
       {
         slug: "proposing-changes",
@@ -441,20 +498,22 @@ ${h2("monorepos", "Monorepos")}
         body: (x) => {
           const list = agents(x.mcpUrl);
           return `
-<p class="dx-lead">CoDesignFlo is a remote MCP server. Your agent connects to it once, for all your folders, and signs in with your CoDesignFlo account.</p>
+<p class="dx-lead">Your CoDesignFlo server is also a remote MCP server. Your agent connects to it once, for all your folders, and signs in with your account there.</p>
 ${h2("address", "Server address")}
+<p>${x.box ? "This server's:" : `Your server's address followed by ${c("/mcp")}. Replace ${c("your-server")} with yours, here and below:`}</p>
 ${code(x.mcpUrl, "url")}
 ${h2("agents", "Your agent")}
 <div class="dx-tabs" role="tablist">${list.map((a, i) => `<button type="button" role="tab" class="dx-tab${i ? "" : " on"}" data-tab="${a.id}">${esc(a.name)}</button>`).join("")}</div>
 ${list
   .map(
     (a, i) => `<div class="dx-tabpanel" data-panel="${a.id}"${i ? " hidden" : ""}>${
-      a.install ? `<p><a class="dx-btn" href="${esc(a.install.href)}">${esc(a.install.label)}</a></p>` : ""
+      // One-click installs carry the address: only where it's the reader's own server.
+      a.install && x.box ? `<p><a class="dx-btn" href="${esc(a.install.href)}">${esc(a.install.label)}</a></p>` : ""
     }${a.steps.map((s) => `<p>${esc(s.text)}</p>${s.code ? code(s.code) : ""}`).join("")}</div>`,
   )
   .join("")}
 ${h2("sign-in", "Signing in")}
-<p>The first time the agent uses CoDesignFlo, your browser opens. Continue with GitHub (or the account you use) and click ${ui("Connect")}. The agent then acts as you, in the projects you're in.</p>
+<p>The first time the agent uses CoDesignFlo, your browser opens on your server. Sign in and click ${ui("Connect")}. The agent then acts as you, in the projects you're in.</p>
 ${h2("first-prompt", "Then")}
 <p>In your app's folder:</p>
 ${code("Connect this app to CoDesignFlo", "prompt")}
@@ -808,7 +867,7 @@ ${table(
     ],
   },
   {
-    title: "Teams and account",
+    title: "Teams and data",
     pages: [
       {
         slug: "people",
@@ -816,7 +875,7 @@ ${table(
         summary: "Invitations, roles, and who can do what.",
         body: () => `
 ${h2("invite", "Inviting")}
-<p>From the plugin (${ui("People")}), the web app (a project's People), the CLI (${c("codesignflo invite")}) or an agent (${c("invite")}). Invitations are by email: the person joins when they sign in with that address.</p>
+<p>From the plugin (${ui("People")}), the web app (a project's People), the CLI (${c("codesignflo invite")}) or an agent (${c("invite")}). An invitation is for an email address: the person joins by creating their account on your server with it. Without email set up on the server, send them the address and the sign-up code shown in ${ui("People")}.</p>
 ${ul([
   "Designers get the steps to open the Figma plugin.",
   "Developers get the link to connect their coding agent.",
@@ -841,60 +900,28 @@ ${note("note", "One designer per component", "Several designers can work in a pr
         summary: "Emails and Slack: what's sent, and how to change it.",
         body: () => `
 ${h2("email", "Email")}
-<p>You get an email when something needs you: a design ready for dev, a question, an answer. Routine news (building started, done in code, Live updated) goes only to the project's Slack, if it has one. Turn your own emails off in the web app (project Settings).</p>
+<p>If your server is set up to send emails (SMTP settings, see ${link("self-hosting", "Run your own server")}), you get one when something needs you: a design ready for dev, a question, an answer. Routine news (building started, done in code, Live updated) goes only to the project's Slack, if it has one. Turn your own emails off in the web app (project Settings).</p>
 ${h2("slack", "Slack")}
 <p>A project's admins can add a Slack incoming webhook in the web app (Settings › Notifications). The same events go to that channel.</p>`,
-      },
-      {
-        slug: "billing",
-        title: "Pricing and billing",
-        summary: "What's paid, by whom, the free sends, and managing a subscription.",
-        body: () => `
-${table(
-  ["", "Price"],
-  [
-    ["Developers", "Free"],
-    ["Designers", `€${SEAT_EUR} per designer per month, VAT included, after ${FREE_SENDS} free sends to dev`],
-  ],
-)}
-${
-  launchOn()
-    ? note("tip", "Launch price", `Subscribe by ${LAUNCH.until} and pay €${LAUNCH.eur} per designer a month, VAT included, for your first ${LAUNCH.months} months, then €${SEAT_EUR}. It's applied at checkout by itself.`)
-    : ""
-}
-${h2("vat", "VAT")}
-<p>${VAT_NOTE} Checkout asks for your billing address, and businesses can enter their VAT ID; invoices show the VAT included.</p>
-${h2("who", "Who pays")}
-<p>A <b>designer seat</b> belongs to a person (their email), not to a project. With a seat, a designer works in every project: ones they started and ones they're invited to, whoever owns them. Developers never need one.</p>
-<p>A seat can be paid by the designer, or by someone else. A team lead or a client adds their designers' emails in ${ui("Billing")} and pays for all of them in one subscription. Someone who hasn't signed up yet gets the seat as soon as they do. An email can have only one payer.</p>
-${h2("free", "Free sends")}
-<p>Every designer gets ${FREE_SENDS} sends to dev for free, for good, across all their projects. Each time a design goes to the developers (${ui("Ready for dev")}, or a new design) uses one, re-sends included. No card needed, and no time limit.</p>
-${h2("without", "Without a seat")}
-<p>After the free sends, a designer without a seat can still open the plugin, browse Live, claim and edit. What waits is <b>sending designs to developers</b> (${ui("Ready for dev")}, new designs): the plugin keeps them and sends them by itself once there's a seat. Live keeps updating for everyone, and developers aren't affected.</p>
-${h2("subscribing", "Subscribing")}
-${steps([
-  `Open the web app and go to ${ui("Billing")}.`,
-  `${ui("Pay for my seat")} adds your email; add other designers' emails under ${ui("Seats you pay for")}.`,
-  `${ui("Subscribe")}: Stripe Checkout opens for those seats.`,
-  `Later, add or remove seats on the same page; the bill follows, prorated. ${ui("Manage billing")} (Stripe's portal): payment method, invoices, cancel.`,
-])}`,
       },
       {
         slug: "privacy",
         title: "Data and privacy",
         summary: "What leaves your machine, what's stored, and for how long.",
         body: () => `
+<p class="dx-lead">Everything CoDesignFlo keeps is on your own server. Nothing is sent to us.</p>
 ${h2("never", "Never uploaded")}
-<p>Your source code.</p>
-${h2("uploaded", "Uploaded by sync")}
+<p>Your source code. It stays on the developer's machine.</p>
+${h2("uploaded", "Uploaded to your server by sync")}
 ${ul([
   "The layout, text and styles of each story as the browser drew it.",
   "Which files and stories make each component.",
   "The app's images, and a screenshot of each page.",
 ])}
 ${h2("telemetry", "Diagnostics")}
-<p>What failed and how long steps took, in structure and numbers only. A project's content (full logs, reports) is shared only if the project turns it on in its settings; kept 90 days, seen only by CoDesignFlo's team.</p>
-<p>Full details: <a href="#/privacy">Privacy policy</a>.</p>`,
+<p>Your server records what failed and how long steps took, in structure and numbers only, for its admins (${ui("Admin")} in the web app). A project's content (full logs, reports) is added only if the project turns it on in its settings, and kept 90 days.</p>
+${h2("site", "This website")}
+<p>What codesignflo.com itself collects is in the <a href="#/privacy">privacy policy</a>.</p>`,
       },
       {
         slug: "troubleshooting",
@@ -913,14 +940,12 @@ ${h2("looks-different", "Live looks different from the app")}
 <p>Check sync's "Where Live differs from the app" findings: a missing font in Figma, text wrapping. Install the font in Figma, or set the story's ${c("codesignflo")} parameters (size, fullHeight, date).</p>
 ${h2("dates", "Live changes on every sync")}
 <p>Dates or random data in fixtures. Live fixes the clock to 1 January 2026; use ${c("codesignflo: { date }")} for fixtures with real dates.</p>
-${h2("read-only", "\"Designs you send wait until you have a seat\"")}
-<p>Your ${FREE_SENDS} free sends to dev are used. Pay for your seat in the web app (${ui("Billing")}), or ask someone to pay for it; nothing is lost meanwhile, and the designs waiting in the plugin go out by themselves once you have a seat.</p>
 ${h2("invite", "An invitation didn't arrive")}
-<p>Check People for the email's status. Ask them to check spam, or ${ui("Send again")}. They can also just sign in with that email: the invitation applies.</p>
+<p>Does your server send emails? Without SMTP settings it doesn't: send the person the address and the sign-up code from ${ui("People")}. With them, check the email's status in People, ask them to check spam, or ${ui("Send again")}.</p>
 ${h2("agent", "My agent can't connect")}
 <p>Check the server address (${link("connect", "Connecting your agent")}), then sign in again from your agent's MCP settings.</p>
 ${h2("report", "Something else")}
-<p>Ask your agent to report it (${c("report_issue")}), or <a href="mailto:contact@orkestralai.com">email us</a>.</p>`,
+<p>The ${GUIDE} has a section on server problems. Otherwise, <a href="${REPO}/issues" target="_blank" rel="noopener">open an issue on GitHub</a> or <a href="mailto:contact@orkestralai.com">email us</a>.</p>`,
       },
       {
         slug: "faq",
@@ -931,7 +956,9 @@ ${h2("figma-plan", "Which Figma plan do I need?")}<p>Any. It fits the free plan'
 ${h2("dev-figma", "Do developers need Figma?")}<p>No. Developers use their coding agent or the CLI.</p>
 ${h2("frameworks", "Which frameworks?")}<p>React with Storybook today.</p>
 ${h2("code-upload", "Is our code uploaded?")}<p>No. See ${link("privacy", "Data and privacy")}.</p>
-${h2("online", "Do designer and developer need to be online together?")}<p>No. Everything waits on the service until the other side picks it up.</p>
+${h2("online", "Do designer and developer need to be online together?")}<p>No. Everything waits on your server until the other side picks it up.</p>
+${h2("cost", "What does it cost?")}<p>Nothing. You run it yourself, with no seats or limits.</p>
+${h2("no-server", "We don't have a server. Can we still use it?")}<p>Yes: it runs on a laptop. See ${link("self-hosting", "Run your own server")}.</p>
 ${h2("existing-file", "Can I use an existing Figma file?")}<p>Yes. CoDesignFlo adds its pages and leaves yours alone.</p>
 ${h2("several-files", "Several Figma files for one app?")}<p>A project has one file today.</p>`,
       },
@@ -972,10 +999,9 @@ export function docHtml(slug: string, ctx: DocCtx): string {
     <div class="dx-search"><input type="search" placeholder="Search the docs" aria-label="Search the docs" data-dx-search><div class="dx-results" hidden data-dx-results></div></div>
     <span class="dx-grow"></span>
     <a href="#/" data-scroll="how" class="dx-toplink">How it works</a>
-    <a href="#/" data-scroll="pricing" class="dx-toplink">Pricing</a>
+    <a href="#/docs/self-hosting" class="dx-toplink">Run it</a>
     <a href="/compare" class="dx-toplink">Compare</a>
-    <a href="https://github.com/orkestralai/codesignflo" target="_blank" rel="noopener" class="dx-toplink">GitHub</a>
-    <a href="#/signin" class="dx-btn">Sign in</a>
+    <a href="${REPO}" target="_blank" rel="noopener" class="dx-btn">GitHub</a>
   </header>
   <div class="dx-body">
     <nav class="dx-side" data-dx-side>${GROUPS.map(

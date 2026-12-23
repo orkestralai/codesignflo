@@ -46,7 +46,6 @@ export async function init(args: string[] = []): Promise<number> {
   console.log("config: .codesignflo/config.json (commit it)");
   // The coding agent gets CoDesignFlo through MCP (instructions, tools, prompts): nothing copied into the repo.
   console.log("connect your coding agent (once per machine):");
-  // Connected to a self-hosted box: its own hosted MCP (cloud: unchanged).
   for (const l of mcpLines()) console.log(l);
   return 0;
 }
@@ -81,10 +80,10 @@ export function codebase(): { rootCommit: string; folder: string; name: string }
 }
 
 /**
- * codesignflo init --cloud — connects this app to the CoDesignFlo service: finds its project by codebase
+ * codesignflo init --cloud — connects this app to the team's CoDesignFlo server: finds its project by codebase
  * (first commit + folder); or links a project a designer started from Figma and invited this developer to
- * (it has no code yet); or creates one (one free project per person). An existing local project moves to
- * the cloud with the same id (the Figma file keeps working) and its history is uploaded.
+ * (it has no code yet); or creates one. An existing local project moves to
+ * the server with the same id (the Figma file keeps working) and its history is uploaded.
  */
 async function initCloud(opts: { project?: string; fresh?: boolean; liveBranch?: string; hook?: boolean } = {}): Promise<number> {
   const { client, user } = await signedIn();
@@ -129,7 +128,7 @@ async function initCloud(opts: { project?: string; fresh?: boolean; liveBranch?:
     if (existing && !existing.cloud) {
       const history = readLedger();
       await uploadHistory(client, projectId, history);
-      console.log(`moved the local project to the cloud: ${history.length} history entries uploaded`);
+      console.log(`moved the local project to the server: ${history.length} history entries uploaded`);
     }
   }
   // Live's versions kept in the repo so far: the plugin compares against them when it applies updates.

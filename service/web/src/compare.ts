@@ -3,7 +3,6 @@
 // pages (linked under the table) and says when it was checked; their prices aren't repeated here (they change,
 // and third-party listings disagree): each column links to the product instead.
 import { footerHtml, page, siteHeaderHtml } from "./legal.ts";
-import { FREE_SENDS, SEAT_EUR } from "./pricing.ts";
 
 export const COMPARE_TITLE = "How CoDesignFlo compares";
 /** When the other products' pages were last read for this page. */
@@ -61,12 +60,12 @@ const ROWS: Row[] = [
   },
   {
     q: "Open source",
-    us: "Yes: the Figma plugin, the CLI/MCP server and the core engine (MIT); the service can be self-hosted",
+    us: "Yes: the Figma plugin, the CLI and the core engine are MIT; the server is source-available (Functional Source License) and free to run for your team",
     them: ["No", "No", "No", "No"],
   },
   {
     q: "Price",
-    us: `Developers free. €${SEAT_EUR} per designer a month (VAT included), ${FREE_SENDS} designs sent to dev free first. Free when self-hosted.`,
+    us: "Free, with no seats or limits: you run it on your own server",
     them: ["See their pricing", "Included with paid Figma seats", "See their pricing", "See their pricing"],
   },
 ];
@@ -117,8 +116,8 @@ function body(): string {
     <p>If you mainly want your Storybook in Figma as a library, refreshed on your schedule, and no loop back to code, story.to.design is simpler. If your team works on the canvas with Figma's own agent tools, that's a natural setup, and CoDesignFlo can run beside Figma's MCP server: it adds the mirror of the shipped app, the change list and the check. And if you're generating new code from designs, or want designers to edit in a visual editor outside Figma, Anima and Builder.io are built for that.</p>
 
     <h2>What you need to use CoDesignFlo</h2>
-    <p>Your app's components in Storybook, since that's what Live is drawn from; the Figma desktop app with the CoDesignFlo plugin; and a coding agent that supports remote MCP servers (Claude Code, Cursor, Codex, Gemini CLI and others), or the CLI. Developers don't pay; designers send their first ${FREE_SENDS} designs free, then a seat is €${SEAT_EUR} a month. On your own server it's free.</p>
-    <p>The quickest way to judge is to try it: the Figma plugin has a demo with a sample app and a simulated developer, and shows the whole loop in a couple of minutes. Start from <a href="#/">how it works</a>, or read the <a href="#/docs/overview">docs</a>.</p>
+    <p>A computer or small server with Docker, to run CoDesignFlo for your team; your app's components in Storybook, since that's what Live is drawn from; the Figma desktop app with the CoDesignFlo plugin; and a coding agent that supports remote MCP servers (Claude Code, Cursor, Codex, Gemini CLI and others), or the CLI. There's nothing to pay us. Running and updating the server is your part, which is the main trade-off against the hosted tools above.</p>
+    <p>The quickest way to judge is to <a href="#/docs/self-hosting">start it on your own computer</a> and choose the demo in the Figma plugin: a sample app and a simulated developer show the whole loop. Or see <a href="#/">how it works</a> first.</p>
 
     <p class="lp-muted lp-compare-sources">Sources: ${sources()}.</p>
     </div>`;

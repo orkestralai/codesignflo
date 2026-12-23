@@ -4,13 +4,14 @@
 
 This package is CoDesignFlo's command-line tool. You rarely run it by hand. Your coding agent connects to CoDesignFlo's MCP server and runs these commands for you. Everything also works from a terminal.
 
-- Website and sign-in: <https://codesignflo.com>
-- Documentation: <https://codesignflo.com/#/docs/developers>
-- The Figma plugin, for designers: see the designers' guide in the docs
+- Website: <https://codesignflo.com>
+- Documentation: <https://codesignflo.com/docs/developers>
+- Running the server: <https://codesignflo.com/docs/self-hosting>
+- The Figma plugin, for designers: your server's **Set up** page has it
 
 ## How it works
 
-CoDesignFlo connects the developer's machine and the designer's Figma file through the CoDesignFlo service. Nobody has to be online at the same time.
+CoDesignFlo connects the developer's machine and the designer's Figma file through your team's own CoDesignFlo server. Nobody has to be online at the same time.
 
 **1. Code → Figma (Live).** `sync` builds your Storybook and opens every story in a headless browser on your machine. It reads what the browser drew (layout, text, styles, images) and compiles it into Figma layers: components with their variants, and full pages. That update is uploaded and applied to the **Live** page the next time the Figma file is open with the plugin. Your source code is never uploaded.
 
@@ -26,6 +27,7 @@ CoDesignFlo connects the developer's machine and the designer's Figma file throu
 
 ## Requirements
 
+- Your team's CoDesignFlo server ([run your own](https://codesignflo.com/docs/self-hosting) with Docker: free, no limits)
 - A React app in a git repository, with at least one commit
 - Storybook, with stories for your components (and `Pages/…` stories for your pages)
 - Node.js 22 or newer
@@ -34,13 +36,15 @@ CoDesignFlo connects the developer's machine and the designer's Figma file throu
 
 ## Quick start with a coding agent
 
-Add CoDesignFlo's MCP server once, for all your folders. With Claude Code:
+Connect this computer to your team's server (`https://your-server` is its address), then add its MCP server to your agent once, for all your folders. With Claude Code:
 
 ```bash
-claude mcp add --transport http --scope user codesignflo https://codesignflo.com/mcp
+npx @codesignflo/cli connect https://your-server
+npx @codesignflo/cli login
+claude mcp add --transport http --scope user codesignflo https://your-server/mcp
 ```
 
-Run `/mcp` in Claude Code, choose `codesignflo` and sign in. Your browser opens; continue with GitHub and click **Connect**. For other agents, see the docs page "Connecting your agent".
+Run `/mcp` in Claude Code, choose `codesignflo` and sign in. Your browser opens on your server; sign in and click **Connect**. For other agents, see your server's **Connect your agent** page.
 
 Then, in your app's folder, tell your agent:
 
@@ -61,6 +65,7 @@ The agent runs this package with `npx`, so there's nothing to install.
 ## Using it from a terminal
 
 ```bash
+npx @codesignflo/cli connect <server> # your team's CoDesignFlo server
 npx @codesignflo/cli login            # sign in (opens the browser)
 npx @codesignflo/cli init --cloud     # connect this app (--project <id> | --new)
 npx @codesignflo/cli sync             # render, check and update Live
@@ -85,8 +90,8 @@ npx @codesignflo/cli sync             # render, check and update Live
 | `branch [connect \| disconnect] [<name>]` | Give a feature branch a lane beside Live, updated by every sync on it (without arguments: the connected ones) |
 | `hook install \| remove` | Update Live on every commit to the Live branch |
 | `mcp` | Run the MCP server locally over stdio |
-| `connect <box URL> \| --cloud` | Use a self-hosted CoDesignFlo box (or go back to the cloud) |
-| `plugin build --server <box URL>` | Build the Figma plugin for a self-hosted box (`--out <dir>`) |
+| `connect <server>` | Which CoDesignFlo server this computer uses (no address: says which) |
+| `plugin build --server <server>` | Build the Figma plugin for your server (`--out <dir>`) |
 | `version` | Print the version |
 
 ## Stories for Live
@@ -115,7 +120,7 @@ npx @codesignflo/cli login                                  # sign in on the box
 npx @codesignflo/cli plugin build --server https://box.example.com   # the Figma plugin for the box: a folder and a zip
 ```
 
-Designers import the folder's `manifest.json` in the Figma desktop app (Plugins → Development → Import plugin from manifest). `connect` prints the box's MCP address for coding agents. `connect --cloud` goes back to the cloud.
+Designers import the folder's `manifest.json` in the Figma desktop app (Plugins → Development → Import plugin from manifest). `connect` prints the server's MCP address for coding agents.
 
 ## Teams and roles
 
@@ -123,7 +128,7 @@ A project has **designers**, **developers** and **admins**. A designer's decisio
 
 ## Privacy
 
-Sync runs on your machine. Your source code stays there; only what Live needs (the compiled Figma layers and images of what your stories draw) is uploaded. See the privacy policy at <https://codesignflo.com>.
+Sync runs on your machine. Your source code stays there; only what Live needs (the compiled Figma layers and images of what your stories draw) is uploaded, to your team's own server.
 
 ## Support
 

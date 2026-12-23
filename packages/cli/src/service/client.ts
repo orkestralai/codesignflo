@@ -1,4 +1,4 @@
-// The CoDesignFlo service (cloud mode): where it is, and the signed-in session (kept in the home folder,
+// The team's CoDesignFlo server: where it is, and the signed-in session (kept in the home folder,
 // never in the repo).
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -7,40 +7,41 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { trustedOriginsFile, trustedServiceUrl } from "../safe.js";
 
 /**
- * Where the service is. mode "selfhost": a team's own box (`codesignflo connect <box>`), with its origin and its
- * hosted MCP's address; absent on the cloud.
+ * Where the service is: the team's own server (`codesignflo connect <server>`), with its origin and its MCP's
+ * address. (mode is "selfhost" in every service.json written since codesignflo.com stopped hosting projects.)
  */
-export type ServiceConfig = { url: string; anon: string; web: string; mode?: "cloud" | "selfhost"; box?: string; mcpUrl?: string };
+export type ServiceConfig = { url: string; anon: string; web: string; mode?: "selfhost"; box?: string; mcpUrl?: string };
 
-/** CoDesignFlo's cloud service (service/prod.json; a test checks they match): what `connect --cloud` goes back to. */
-export const HOSTED: ServiceConfig = {
-  url: "https://vgyurviruwhuaqakoxfx.supabase.co",
-  anon: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZneXVydmlydXdodWFxYWtveGZ4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE5OTAwMzUsImV4cCI6MjEwNzU2NjAzNX0.6cy8La_Oc92hTD-M5AlCdZGIWp2iOlWMfu5BdTnxfZg",
-  web: "https://codesignflo.com",
-};
+/** What to do when this machine has no server chosen, or still has codesignflo.com's service, which is closed. */
+export const NO_SERVER =
+  "this machine isn't connected to a CoDesignFlo server — run: codesignflo connect <your server's address> (no server yet? https://codesignflo.com/docs/self-hosting)";
 
 const home = join(homedir(), ".codesignflo");
 const sessionFile = join(home, "session.json");
 
-/** Service location: env (development), ~/.codesignflo/service.json, or the hosted default. */
+/** Service location: env (development, or a command the server handed out), else ~/.codesignflo/service.json. */
 export function serviceConfig(): ServiceConfig {
   const env = process.env;
   if (env.CODESIGNFLO_SERVICE_URL && env.CODESIGNFLO_SERVICE_ANON)
     return {
       url: env.CODESIGNFLO_SERVICE_URL,
       anon: env.CODESIGNFLO_SERVICE_ANON,
-      web: env.CODESIGNFLO_SERVICE_WEB ?? "https://codesignflo.com",
+      web: env.CODESIGNFLO_SERVICE_WEB ?? "http://localhost:3317",
     };
-  const file = join(home, "service.json");
-  if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8")) as ServiceConfig;
-  throw new Error("the CoDesignFlo service isn't configured yet (set CODESIGNFLO_SERVICE_URL and CODESIGNFLO_SERVICE_ANON)");
+  const s = savedService();
+  if (!s) throw new Error(NO_SERVER);
+  return s;
 }
 
-/** The saved service (~/.codesignflo/service.json), if any; the environment's isn't looked at. */
+/**
+ * The saved service (~/.codesignflo/service.json), if any; the environment's isn't looked at. One saved for
+ * codesignflo.com's closed service doesn't count.
+ */
 export function savedService(): ServiceConfig | null {
   const file = join(home, "service.json");
   try {
-    return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as ServiceConfig) : null;
+    const s = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as ServiceConfig) : null;
+    return s && s.web !== "https://codesignflo.com" ? s : null;
   } catch {
     return null;
   }
@@ -54,18 +55,15 @@ export function selfhostService(): ServiceConfig | null {
 }
 
 /**
- * The origins `codesignflo connect` trusts from now on (replacing the previous box's; [] = the cloud's only).
+ * The origins `codesignflo connect` trusts from now on (replacing the previous box's).
  * Only that command calls this: the user typed the address.
  */
 export function saveTrustedOrigins(origins: string[]) {
   ensureHome();
   const file = trustedOriginsFile();
-  if (!origins.length) rmSync(file, { force: true });
-  else {
-    writeFileSync(file, `${JSON.stringify({ origins }, null, 2)}\n`, { mode: 0o600 });
-    // mode applies only to a new file: an existing one is made private too.
-    chmodSync(file, 0o600);
-  }
+  writeFileSync(file, `${JSON.stringify({ origins }, null, 2)}\n`, { mode: 0o600 });
+  // mode applies only to a new file: an existing one is made private too.
+  chmodSync(file, 0o600);
 }
 
 /** Remembers where the service is, for commands that run on their own later (the git hook). */
@@ -106,13 +104,13 @@ export const hasSession = () => existsSync(sessionFile);
 let fromTicket: Promise<{ token: string; project: string }> | null = null;
 
 /**
- * The hosted MCP hands the agent a command with a one-time ticket (CODESIGNFLO_TICKET, and where to redeem it:
+ * The server's MCP hands the agent a command with a one-time ticket (CODESIGNFLO_TICKET, and where to redeem it:
  * CODESIGNFLO_MCP). Redeeming it gives this person's short-lived sign-in and where the service is; nothing is
  * saved.
  */
 function redeemTicket(ticket: string, mcp: string) {
   fromTicket ??= (async () => {
-    // The ticket is a sign-in: it goes only to CoDesignFlo's own MCP, and only CoDesignFlo's service is used after.
+    // The ticket is a sign-in: it goes only to the team's own server, and only that server is used after.
     trustedServiceUrl(mcp, "CODESIGNFLO_MCP");
     const r = await fetch(`${mcp.replace(/\/$/, "")}/ticket`, {
       method: "POST",

@@ -1,10 +1,10 @@
-// codesignflo connect <box> | --cloud — which CoDesignFlo service this machine uses: a team's self-hosted box or
-// the cloud. codesignflo plugin build --server <box> — the Figma plugin for a box, ready to import.
+// codesignflo connect <server> — which CoDesignFlo server this machine uses (the team's own).
+// codesignflo plugin build --server <server> — the Figma plugin for it, ready to import.
 import { type BoxConfig, boxOrigin, defaultOut, fetchBoxConfig, shown, writePlugin } from "../selfhost.js";
 import {
   forgetSession,
-  HOSTED,
   hasSession,
+  NO_SERVER,
   type ServiceConfig,
   savedService,
   saveService,
@@ -14,7 +14,7 @@ import {
 
 const opt = (args: string[], name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
 
-/** How an agent adds the MCP server: the box's own hosted MCP when connected to a box. */
+/** How an agent adds the MCP server: the team's server's own, once this machine is connected to it. */
 export function mcpLines(service: ServiceConfig | null = selfhostService()): string[] {
   if (service?.mcpUrl)
     return [
@@ -27,10 +27,10 @@ export function mcpLines(service: ServiceConfig | null = selfhostService()): str
   ];
 }
 
-/** One line on the service in use, for status: only when it isn't the cloud (the cloud's output is unchanged). */
+/** One line on the server in use, for status. */
 export function serviceLine(): string | null {
   const s = selfhostService();
-  return s ? `service: self-hosted box ${s.box ?? new URL(s.web).origin} (back to the cloud: codesignflo connect --cloud)` : null;
+  return s ? `server: ${s.box ?? new URL(s.web).origin}` : null;
 }
 
 /** A change of service: the saved sign-in belongs to the old one and never goes to the new one. */
@@ -48,36 +48,20 @@ function switchTo(next: ServiceConfig, trusted: string[]) {
 
 export async function connect(args: string[], fetchImpl: typeof fetch = fetch): Promise<number> {
   const env = process.env.CODESIGNFLO_SERVICE_URL && process.env.CODESIGNFLO_SERVICE_ANON;
-  if (args.includes("--cloud")) {
-    const signedOut = switchTo(HOSTED, []);
-    console.log(`this machine now uses the CoDesignFlo cloud (${HOSTED.web})`);
-    if (signedOut) console.log("the sign-in for the previous service was forgotten here");
-    console.log("next: codesignflo login");
-    if (env) console.log("note: CODESIGNFLO_SERVICE_URL is set in this shell and still wins over this choice");
-    return 0;
-  }
   const box = args.find((a) => !a.startsWith("--"));
   if (!box) {
     const s = selfhostService();
     console.log(
-      env
-        ? `service: ${process.env.CODESIGNFLO_SERVICE_URL} (from CODESIGNFLO_SERVICE_URL)`
-        : s
-          ? `service: self-hosted box ${s.box}`
-          : savedService()
-            ? `service: the CoDesignFlo cloud (${savedService()!.web})`
-            : "service: not chosen yet (the CoDesignFlo cloud through its MCP)",
+      env ? `service: ${process.env.CODESIGNFLO_SERVICE_URL} (from CODESIGNFLO_SERVICE_URL)` : s ? `server: ${s.box}` : NO_SERVER,
     );
-    console.log("usage: codesignflo connect <box URL> (a self-hosted CoDesignFlo) | --cloud");
+    console.log("usage: codesignflo connect <server URL>");
     return 0;
   }
   const cfg = await fetchBoxConfig(box, fetchImpl);
   const signedOut = switchTo({ url: cfg.url, anon: cfg.anon, web: cfg.web, mode: "selfhost", box: cfg.origin, mcpUrl: cfg.mcpUrl }, [
     cfg.origin,
   ]);
-  console.log(
-    `this machine now uses the self-hosted CoDesignFlo at ${cfg.origin} (trusted from now on; back: codesignflo connect --cloud)`,
-  );
+  console.log(`this machine now uses the CoDesignFlo server at ${cfg.origin} (trusted from now on)`);
   if (signedOut) console.log("the sign-in for the previous service was forgotten here");
   console.log("next: codesignflo login");
   console.log("coding agents (once per machine):");

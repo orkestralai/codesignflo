@@ -20,5 +20,5 @@ tests/
 # Vercel build output
 .vercel/
 
-# the service role key for scripts/admin.mjs
+# a service role key kept locally
 .env.admin

@@ -238,24 +238,21 @@ describe("codesignflo connect", () => {
     expect(read("service.json").box).toBe("https://box.example.com");
   });
 
-  it("--cloud goes back: the hosted service, no extra trusted origin", async () => {
-    const { connect, mcpLines, serviceLine } = await import("./commands/selfhost.js");
-    const { HOSTED } = await import("./service/client.js");
-    expect(await quiet(() => connect(["--cloud"]))).toBe(0);
-    expect(read("service.json")).toEqual(HOSTED);
-    expect(existsSync(join(home, ".codesignflo", "trusted-origins.json"))).toBe(false);
-    expect(isTrustedServiceUrl("https://box.example.com", {})).toBe(false);
+  it("a service saved for codesignflo.com, which is closed, counts as none", async () => {
+    const { NO_SERVER, savedService, serviceConfig } = await import("./service/client.js");
+    const { mcpLines, serviceLine } = await import("./commands/selfhost.js");
+    writeFileSync(
+      join(home, ".codesignflo", "service.json"),
+      JSON.stringify({ url: "https://old.supabase.co", anon: ANON, web: "https://codesignflo.com" }),
+    );
+    expect(savedService()).toBeNull();
+    expect(() => serviceConfig()).toThrow(NO_SERVER);
     expect(serviceLine()).toBeNull();
     expect(mcpLines()[0]).toBe("  claude mcp add --scope user codesignflo -- npx -y @codesignflo/cli mcp");
   });
 });
 
-describe("cloud defaults", () => {
-  it("the hosted service is service/prod.json", async () => {
-    const { HOSTED } = await import("./service/client.js");
-    const prod = JSON.parse(readFileSync(new URL("../../../service/prod.json", import.meta.url), "utf8"));
-    expect(HOSTED).toEqual({ url: prod.url, anon: prod.anon, web: prod.web });
-  });
+describe("trusted addresses", () => {
   it("a trust file can only add whole origins", async () => {
     const { savedTrustedOrigins } = await import("./safe.js");
     const f = join(tmp, "trusted.json");

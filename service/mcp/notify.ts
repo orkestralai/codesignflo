@@ -17,14 +17,12 @@ export type NotifyConfig = {
   resendKey?: string;
   /** Sender, e.g. "CoDesignFlo <contact@orkestralai.com>" (NOTIFY_FROM). */
   from?: string;
-  /** The hosted MCP's address, for developers' invitations (default: <web>/mcp). */
+  /** The MCP's address, for developers' invitations (default: <web>/mcp). */
   mcp?: string;
   /** Where designers get the Figma plugin (invitations); without it, they're told to ask whoever invited them. */
   pluginUrl?: string;
   /** Resend's API (tests point it at a local server). */
   resendUrl?: string;
-  /** A self-hosted box: no referrals; without SMTP, invitations aren't emailed (the invitee signs up themselves). */
-  selfhost?: boolean;
 };
 
 type Outbox = {
@@ -151,9 +149,7 @@ export function invitationEmail(o: {
   web: string;
   mcp: string;
   pluginUrl?: string;
-  /** A designer inviting a designer with no account yet (a referral): their second month is free. */
-  referral?: boolean;
-  /** A self-hosted box that doesn't prove emails: the invitation's sign-up code, needed to make the account. */
+  /** A server that doesn't prove emails: the invitation's sign-up code, needed to make the account. */
   signupCode?: string;
 }): Invitation {
   const dev = o.role === "developer" || o.role === "admin";
@@ -180,12 +176,10 @@ export function invitationEmail(o: {
     ? `${o.by} added you to ${o.project} on CoDesignFlo as ${o.role === "admin" ? "an admin" : `a ${o.role}`}.`
     : `${o.by} invited you to ${o.project} on CoDesignFlo as ${o.role === "admin" ? "an admin" : `a ${o.role}`}.`;
   const about = "CoDesignFlo keeps a Figma file and the app's code in step: designers send designs from Figma, developers' coding agents build them, and Figma shows what the code does.";
-  const referral = o.referral && o.role === "designer" && !o.added ? "Your second month is free when you start paying." : "";
   const text = [
     head,
     "",
     about,
-    ...(referral ? ["", referral] : []),
     "",
     "To get started:",
     ...steps.map((s, i) => `${i + 1}. ${s.text}${s.link ? ` ${s.link}` : ""}${s.code ? `\n   ${s.code}` : ""}`),
@@ -194,7 +188,7 @@ export function invitationEmail(o: {
     "",
     `You get this email because ${o.by} invited ${o.email}. If you didn't expect it, ignore it: nothing happens until you sign in.`,
   ].join("\n");
-  const html = emailHtml(`<p><b>${escHtml(head)}</b></p><p style="color:#6b6b6b">${escHtml(about)}</p>${referral ? `<p>${escHtml(referral)}</p>` : ""}<p>To get started:</p><ol>${steps
+  const html = emailHtml(`<p><b>${escHtml(head)}</b></p><p style="color:#6b6b6b">${escHtml(about)}</p><p>To get started:</p><ol>${steps
     .map(
       (s) =>
         `<li style="margin-bottom:8px">${escHtml(s.text)}${s.link ? ` <a href="${escHtml(s.link)}">${escHtml(s.link)}</a>` : ""}${
@@ -275,18 +269,14 @@ export async function drain(db: SupabaseClient, cfg: NotifyConfig, limit = 50): 
         if (!canEmail(cfg))
           await mark({
             email_status: "failed",
-            email_error: cfg.selfhost
-              ? `this server doesn't send emails — tell them yourself: they create their account at ${cfg.web} with this email and the sign-up code you see in People at ${cfg.web}`
-              : "emails aren't set up on this service yet — tell them yourself",
+            email_error: `this server doesn't send emails — tell them yourself: they create their account at ${cfg.web} with this email and the sign-up code you see in People at ${cfg.web}`,
           });
         else {
-          // A box that doesn't prove emails: the invitation's code goes in its email (the address gets it).
-          const signupCode = cfg.selfhost
-            ? ((await db.from("invitation_codes").select("code").eq("project_id", n.project_id).eq("email", email).maybeSingle()).data?.code as
-                | string
-                | undefined)
-            : undefined;
-          const proof = cfg.selfhost && signupCode ? (await db.rpc("selfhost_email_proof")).data === true : false;
+          // A server that doesn't prove emails: the invitation's code goes in its email (the address gets it).
+          const signupCode = (
+            await db.from("invitation_codes").select("code").eq("project_id", n.project_id).eq("email", email).maybeSingle()
+          ).data?.code as string | undefined;
+          const proof = signupCode ? (await db.rpc("selfhost_email_proof")).data === true : false;
           const m = invitationEmail({
             project: p.name,
             projectId: n.project_id,
@@ -297,7 +287,6 @@ export async function drain(db: SupabaseClient, cfg: NotifyConfig, limit = 50): 
             web: cfg.web,
             mcp: cfg.mcp ?? `${cfg.web}/mcp`,
             pluginUrl: cfg.pluginUrl,
-            referral: !cfg.selfhost && n.body.referral === true,
             signupCode: signupCode && !proof ? signupCode : undefined,
           });
           invitation = sendMail(cfg, { to: [email], subject: m.subject, text: m.text, html: m.html }).then(

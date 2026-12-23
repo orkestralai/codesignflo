@@ -1,26 +1,37 @@
-// The paths the hosted MCP answers and the security headers, read from scripts/vercel-build.mjs (the one list both
-// deployments follow). That script builds when imported, so its two constants are read from its source instead.
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+// The paths the MCP answers and the headers every response carries: the server's (index.ts), and codesignflo.com's
+// (scripts/vercel-build.mjs: the same headers, and what used to be the hosted service at those paths).
 
-const source = () => readFileSync(fileURLToPath(new URL("../scripts/vercel-build.mjs", import.meta.url)), "utf8");
+/** Every path the MCP server answers (OAuth discovery is asked for with and without the resource's path). */
+export const PATHS = [
+  "mcp",
+  "register",
+  "authorize",
+  "token",
+  "install-code",
+  "ticket",
+  "api/notify",
+  "api/demo/start",
+  "api/demo/quit",
+  "api/demo/tick",
+  "api/mcp-request",
+  "api/plugin",
+  ".well-known/oauth-protected-resource",
+  ".well-known/oauth-protected-resource/mcp",
+  ".well-known/oauth-authorization-server",
+  ".well-known/oauth-authorization-server/mcp",
+  ".well-known/openid-configuration",
+  ".well-known/openid-configuration/mcp",
+];
 
-/** The literal after `export const <name> =` up to its closing bracket (an array of strings or a flat object). */
-function literal(src, name, open, close) {
-  const start = src.indexOf(`export const ${name} =`);
-  if (start < 0) throw new Error(`scripts/vercel-build.mjs no longer exports ${name}`);
-  const from = src.indexOf(open, start);
-  const to = src.indexOf(`\n${close}`, from);
-  if (from < 0 || to < 0) throw new Error(`couldn't read ${name} from scripts/vercel-build.mjs`);
-  // Plain data (strings, commas, comments): evaluated on its own, nothing else from the script runs.
-  return new Function(`return ${src.slice(from, to + 2)}`)();
-}
-
-/** @returns {{ paths: string[], headers: Record<string, string> }} */
-export function routes() {
-  const src = source();
-  const paths = literal(src, "PATHS", "[", "]");
-  const headers = literal(src, "SECURITY_HEADERS", "{", "}");
-  if (!Array.isArray(paths) || !paths.every((p) => typeof p === "string")) throw new Error("PATHS isn't a list of paths");
-  return { paths, headers };
-}
+/**
+ * No page of ours inside someone else's frame (clickjacking the Approve and Connect buttons), no content-type
+ * guessing, no full addresses (?code=, ?mcp=) sent to other sites, no camera, microphone or location. CORS stays as
+ * the MCP sets it (the Figma plugin calls from a null origin).
+ */
+export const SECURITY_HEADERS = {
+  "x-frame-options": "DENY",
+  "content-security-policy": "frame-ancestors 'none'",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "permissions-policy": "camera=(), microphone=(), geolocation=()",
+};

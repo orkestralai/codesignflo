@@ -1,6 +1,5 @@
-// The self-hosted service ("team box"): one plain Node server for the web app and the MCP, the same handler the
-// Vercel deployment mounts (mcp/vercel.ts), plus what Vercel's platform does there: the static web app with its
-// security headers, /config.json, and the daily /api/notify cron. Built into one file by server/build.mjs.
+// The CoDesignFlo server a team runs: one plain Node server for the web app (static, with security headers and
+// /config.json), the MCP (mcp/entry.ts) and the catch-up runs of /api/notify. Built into one file by server/build.mjs.
 //
 // Environment (selfhost/.env.example explains each):
 //   PORT                        where this server listens (default 3000)
@@ -13,7 +12,7 @@
 //   EMAIL_AUTOCONFIRM           "false" (with SMTP): Auth confirms addresses by email, so invitations need no code
 //   CODESIGNFLO_MODE            "selfhost" (default here)
 //   NOTIFY_EVERY_MINUTES        catch-up sends between the database's pings (default 10; 0 = off)
-//   NOTIFY_DAILY_HOUR_UTC       the daily run, as Vercel's cron (default 8)
+//   NOTIFY_DAILY_HOUR_UTC       the daily run (default 8)
 //   WEB_DIR                     the built web app (default: ./web next to this file)
 //   CODESIGNFLO_PLUGIN_TEMPLATE the Figma plugin template (the image has it): /plugin.zip is the plugin for this box
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
@@ -22,12 +21,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseBoxConfig, writePlugin } from "../../packages/cli/src/selfhost.ts";
-import handler from "../mcp/vercel.ts";
-
-declare const __CDF_ROUTES__: { paths: string[]; headers: Record<string, string> } | undefined;
-// Bundled: inlined at build time. Run from the checkout (node server/index.ts): read from vercel-build.mjs.
-const { paths: PATHS, headers: SECURITY_HEADERS } =
-  typeof __CDF_ROUTES__ !== "undefined" ? __CDF_ROUTES__ : (await import("./routes.mjs")).routes();
+import handler from "../mcp/entry.ts";
+import { PATHS, SECURITY_HEADERS } from "./routes.mjs";
 
 const env = process.env;
 const trim = (u: string) => u.replace(/\/$/, "");
@@ -73,8 +68,6 @@ const config = JSON.stringify({
   magicLink: !!env.SMTP_HOST,
   // Invitations need their sign-up code unless Auth proves addresses by email (SMTP, EMAIL_AUTOCONFIRM=false).
   codes: !(env.SMTP_HOST && env.EMAIL_AUTOCONFIRM === "false"),
-  ...(env.PLUGIN_INSTALL_URL ? { pluginUrl: env.PLUGIN_INSTALL_URL } : {}),
-  ...(env.FIGMA_COMMUNITY_URL ? { communityUrl: env.FIGMA_COMMUNITY_URL } : {}),
 });
 
 const webDir = normalize(env.WEB_DIR ?? fileURLToPath(new URL("./web", import.meta.url)));
@@ -94,7 +87,7 @@ const TYPES: Record<string, string> = {
   ".mp4": "video/mp4",
 };
 
-/** The MCP's paths (as Vercel mounts them), and anything under /api/ and /.well-known/ (its own 404 there). */
+/** The MCP's paths and anything under /api/ and /.well-known/ (its own 404 there). */
 const ROOT_PATHS = new Set(PATHS.map((p) => `/${p}`));
 const isMcp = (path: string) =>
   ROOT_PATHS.has(path.replace(/\/$/, "")) || path.startsWith("/api/") || path.startsWith("/.well-known/") || path.startsWith("/mcp/");
@@ -110,7 +103,7 @@ function serveFile(req: IncomingMessage, res: ServerResponse, path: string) {
   const inside = file === webDir || file.startsWith(`${webDir}/`);
   if (!inside || !existsSync(file) || statSync(file).isDirectory()) file = join(webDir, "index.html"); // the app's routes
   const type = TYPES[extname(file)] ?? "application/octet-stream";
-  // Code and pages are checked for a newer version on every load (as on Vercel), so a box update reaches everyone at once;
+  // Code and pages are checked for a newer version on every load so a server update reaches everyone at once;
   // fonts and pictures are kept for a day.
   const cache = /\.(html|js|css|json|webmanifest)$/.test(file) ? "no-cache" : "public, max-age=86400";
   res.writeHead(200, { "content-type": type, "cache-control": cache });
@@ -176,7 +169,7 @@ const server = createServer((req, res) => {
   if (req.method !== "GET" && req.method !== "HEAD") return void res.writeHead(405, { allow: "GET, HEAD" }).end();
   serveFile(req, res, path);
 });
-// wait_for_designer holds a request up to 50 s (Vercel's maxDuration is 60).
+// wait_for_designer holds a request up to 50 s.
 server.requestTimeout = 120_000;
 server.headersTimeout = 65_000;
 server.keepAliveTimeout = 65_000;

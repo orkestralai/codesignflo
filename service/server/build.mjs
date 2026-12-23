@@ -3,13 +3,12 @@
 import { rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
-import { buildWeb } from "../web/build.mjs";
-import { routes } from "./routes.mjs";
+import { buildApp } from "../web/build.mjs";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const out = process.argv[2] ?? here("dist");
 rmSync(out, { recursive: true, force: true });
-await buildWeb(`${out}/web`, null);
+await buildApp(`${out}/web`);
 await esbuild.build({
   entryPoints: [here("index.ts")],
   bundle: true,
@@ -18,8 +17,7 @@ await esbuild.build({
   target: "node22",
   outfile: `${out}/index.mjs`,
   logLevel: "warning",
-  define: { __CDF_ROUTES__: JSON.stringify(routes()) },
-  // Some dependencies are CommonJS and call require() for Node's own modules (as in scripts/vercel-build.mjs).
+  // Some dependencies are CommonJS and call require() for Node's own modules.
   banner: { js: "import { createRequire as __cdfRequire } from 'node:module'; const require = __cdfRequire(import.meta.url);" },
 });
 console.log(`self-hosted server in ${out}: index.mjs + web/`);

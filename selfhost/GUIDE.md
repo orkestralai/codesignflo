@@ -1,7 +1,7 @@
 # Running your own CoDesignFlo
 
 This guide sets up a CoDesignFlo server ("team box") for your team, so designers and developers on different
-computers work together without codesignflo.com. Everything runs on one machine: a developer's laptop, an office
+computers work together through it. Everything runs on one machine: a developer's laptop, an office
 computer or a small cloud server.
 
 What you get is the full product (Live in Figma, proposals, the history, the panel, coding agents over MCP) with no
@@ -116,8 +116,7 @@ npx @codesignflo/cli login
 ```
 
 Then set up the app as usual (`npx @codesignflo/cli init`, or ask your coding agent to "set up CoDesignFlo"). `init`
-prints the command that connects your coding agent to the box's MCP (`<PUBLIC_URL>/mcp`). To go back to
-codesignflo.com: `npx @codesignflo/cli connect --cloud`.
+prints the command that connects your coding agent to the box's MCP (`<PUBLIC_URL>/mcp`).
 
 ## 7. Updates and backups
 
@@ -161,5 +160,3 @@ restore once on a spare machine before you need it.
     -H "content-type: application/json" -d '{"password":"<new password>"}'
   ```
 - **Logs:** `docker compose logs -f codesignflo` (the CoDesignFlo server), or `auth`, `db`, `gateway`.
-
-CoDesignFlo is also available hosted at https://codesignflo.com, with nothing to run.

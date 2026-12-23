@@ -10,10 +10,9 @@ const watch = process.argv.includes("--watch");
 // --flavor selfhost-template: the plugin for self-hosted boxes, shipped inside the CLI's npm package. Its service
 // is a placeholder that `codesignflo plugin build --server <box>` replaces with the box's own config, and it
 // writes the manifest (own id, name, the box's domains). Always a release build.
-const flavor = arg("--flavor") ?? process.env.CODESIGNFLO_PLUGIN_FLAVOR;
-const template = flavor === "selfhost-template";
-// Release builds (the designer zip) leave out development-only features such as dev.eval.
-const release = process.argv.includes("--release") || template;
+const template = arg("--flavor") === "selfhost-template";
+// Release builds (the template) leave out development-only features such as dev.eval.
+const release = template;
 const version = JSON.parse(readFileSync("package.json", "utf8")).version ?? "0.0.0";
 // Where the build goes: dist/ (what manifest.json points at), or --out <dir> (its dist/ and a manifest).
 const outRoot = arg("--out") ? resolve(arg("--out")) : null;
@@ -31,8 +30,8 @@ const SELFHOST_PLACEHOLDER = {
 };
 
 /**
- * Where the CoDesignFlo service is: env (CODESIGNFLO_SERVICE_URL / _ANON / _WEB); else, for release builds, the
- * hosted service in ../../service/prod.json, and for development builds the local Supabase in ../../service.
+ * Where the CoDesignFlo server is, for development builds: env (CODESIGNFLO_SERVICE_URL / _ANON / _WEB), else the
+ * local Supabase in ../../service. The plugin people use is made from the template, for their own server.
  * null = local mode only (no sign-in).
  */
 function serviceConfig() {
@@ -42,9 +41,8 @@ function serviceConfig() {
     return {
       url: e.CODESIGNFLO_SERVICE_URL,
       anon: e.CODESIGNFLO_SERVICE_ANON,
-      web: e.CODESIGNFLO_SERVICE_WEB ?? "https://codesignflo.com",
+      web: e.CODESIGNFLO_SERVICE_WEB ?? "http://localhost:3317",
     };
-  if (release) return JSON.parse(readFileSync("../../service/prod.json", "utf8"));
   try {
     const out = execFileSync("supabase", ["status", "-o", "env"], {
       cwd: "../../service",

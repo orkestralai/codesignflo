@@ -191,17 +191,6 @@ const ICON = {
 };
 
 /** "knowledge-base-popup-import-from-website" → "Knowledge base popup import from website"; pages too. */
-/** A self-hosted box (the team's own service): no seats, prices or Billing to point at. */
-const selfhost = () => cloud?.service.mode === "selfhost";
-/** My seat as the panel shows it: none for developers, the demo, or a self-hosted box. */
-const myBilling = () => (cloud?.role === "developer" || cloud?.project?.demo || selfhost() ? null : cloud?.billing);
-/** "3 of 5 free sends to dev left": for a designer without a seat (none for developers, seat holders, older services). */
-const sendsLeftText = (n: number) => `${n} of 5 free send${n === 1 ? "" : "s"} to dev left`;
-const sendsSuffix = () => {
-  const b = myBilling();
-  return b?.state === "trial" && b.sendsLeft !== undefined ? ` · ${b.sendsLeft} free left` : "";
-};
-
 /** Letters and digits only: "pages.guided-setup-page", "Guided setup" and "GuidedSetup" compare alike. */
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 /** Search: by the name shown or by the id (pages.guided-setup-page), whatever the spacing and punctuation. */
@@ -526,7 +515,7 @@ function readyScreen(r: PanelRow) {
   </div>
   <div class="screen-foot">
     ${unanswered ? `<div class="hint warn">${unanswered} question${unanswered > 1 ? "s" : ""} above to answer first</div>` : ""}
-    <button type="button" class="primary wide" data-a="ready" data-c="${esc(r.component)}" ${(changes.length || already.length) && !unanswered ? "" : "disabled"}>Send to developer${sendsSuffix()}</button>
+    <button type="button" class="primary wide" data-a="ready" data-c="${esc(r.component)}" ${(changes.length || already.length) && !unanswered ? "" : "disabled"}>Send to developer</button>
   </div>`;
 }
 
@@ -729,7 +718,6 @@ function localProgress(p: LocalProgress) {
   render();
 }
 let applyingId: number | null = null;
-let billingCheckedAt = 0;
 let lanesCheckedAt = 0;
 /**
  * One at a time: started by a timer, by the service's signals and by the panel, and it waits on the service before
@@ -754,14 +742,6 @@ async function applyPendingNow() {
   // Too old for the service to hand it updates (it would refuse): nothing to take until the plugin is updated.
   if (tooOld) return;
   if (await cloud.refreshChecks()) render();
-  // Billing can change any time (the owner subscribes): checked about once a minute.
-  if (Date.now() - billingCheckedAt > 60_000) {
-    billingCheckedAt = Date.now();
-    // With the referral link and its numbers (the card at the bottom).
-    const before = JSON.stringify([cloud.billing, cloud.referral]);
-    await cloud.refreshBilling();
-    if (JSON.stringify([cloud.billing, cloud.referral]) !== before) render();
-  }
   const c = cloud;
   // Lanes of branches disconnected since: taken out, about once a minute.
   if (Date.now() - lanesCheckedAt > 60_000) {
@@ -1231,12 +1211,7 @@ const PATHS: { id: Path; title: string; when: string; steps: string[] }[] = [
     ],
   },
 ];
-const SEATS = "Free sends and your seat";
 const DAILY: [string, string][] = [
-  [
-    SEATS,
-    "Every designer sends their first 5 designs to dev for free (each <b>Ready for dev</b> or new design is one); the panel counts what's left. After that, sending needs a <b>designer seat</b>, yours in every project: get it in <b>Billing</b> at codesignflo.com, or someone pays for it (a team lead adds your email). Developers are always free; the demo's sends never count.",
-  ],
   [
     "Who does what",
     "In a project you're a <b>designer</b>, a <b>developer</b> or an <b>admin</b> (both). Designers claim and send designs; developers review and build them. Someone who does both should be an admin: an admin makes them one by inviting them again as admin.",
@@ -1304,12 +1279,10 @@ function guideScreen(): string {
         `<details class="g-path" data-g="path:${p.id}"${isOpen(`path:${p.id}`)}><summary><b>${esc(p.title)}</b> <span class="g-when">${esc(p.when)}${p.id === current ? " · this project" : ""}</span></summary>${steps(p)}</details>`,
     ).join("")}
     <div class="what"><b>Day to day</b></div>
-    ${DAILY.filter(([t]) => !(selfhost() && t === SEATS))
-      .map(
-        ([t, how]) =>
-          `<details class="g-path" data-g="daily:${esc(t)}"${isOpen(`daily:${t}`)}><summary><b>${esc(t)}</b></summary><div class="desc">${how}</div></details>`,
-      )
-      .join("")}
+    ${DAILY.map(
+      ([t, how]) =>
+        `<details class="g-path" data-g="daily:${esc(t)}"${isOpen(`daily:${t}`)}><summary><b>${esc(t)}</b></summary><div class="desc">${how}</div></details>`,
+    ).join("")}
     <div class="desc g-legend">Row statuses: <b>In sync</b> · <b>New in code</b> (built by the developer, not reviewed) · <b>In design</b> (your copy) · <b>Ready for dev</b> (sent) · <b>New design</b> (sent, not built yet) · <b>Ignored</b> (no design needed).</div>
     ${cloud?.project && guidePrefs().hidden ? `<div class="actions"><button type="button" data-a="guide-show">Show the checklist again</button></div>` : ""}
   </div>`;
@@ -1468,7 +1441,7 @@ function demoCard(): string {
   if (demoHidden()) return "";
   return `<div class="card demo">
     <div class="what"><b>New here? Try a demo</b></div>
-    <div class="desc">A sample app in Live and a simulated developer, Alex. A guide walks you through the whole loop in about ten minutes. Demo sends don't count toward your free sends.</div>
+    <div class="desc">A sample app in Live and a simulated developer, Alex. A guide walks you through the whole loop in about ten minutes.</div>
     <div class="actions"><button type="button" class="primary" data-a="try-demo">Try a demo</button><button type="button" class="quiet" data-a="demo-hide">Not now</button></div>
   </div>`;
 }
@@ -2044,19 +2017,6 @@ function render() {
       <div class="desc">Everything the demo made goes: its pages in this file, and the demo project with all you did in it. Try a demo starts it fresh any time.</div>
       <div class="actions"><button type="button" class="primary" data-a="quit-demo">Quit demo</button><button type="button" data-a="quit-demo-no">Cancel</button></div>
     </div>`);
-  // Billing: my own designer seat (developers never need one). Once my free sends to dev are used, designs I send
-  // wait here until I have a seat.
-  const bill = myBilling();
-  if (bill?.state === "unpaid")
-    parts.push(
-      `<div class="notice warn">Your free sends to dev are used: designs you send wait here until you have a designer seat. Get one in Billing at codesignflo.com, or ask someone to pay for your seat. Everything else keeps working.</div>`,
-    );
-  else if (bill?.state === "trial" && bill.sendsLeft !== undefined)
-    parts.push(
-      bill.sendsLeft <= 1
-        ? `<div class="notice">${sendsLeftText(bill.sendsLeft)}. After that, sending designs needs a designer seat (Billing at codesignflo.com); it works in every project.</div>`
-        : `<div class="hint sends">${sendsLeftText(bill.sendsLeft)} · a seat: Billing at codesignflo.com</div>`,
-    );
   if (applying && cloud?.reportRefused)
     parts.push(
       `<div class="notice warn"><span>The service doesn't count this update as yours (${esc(cloud.reportRefused)}). It still finishes here; if Live doesn't change, close and reopen the plugin.</span></div>`,
@@ -2123,7 +2083,6 @@ function render() {
   }
   if (view?.setUp && !readyRow && !peopleOpen && !bringIn && !guideOpen && !ds) {
     parts.push(newDesignBox());
-    parts.push(referralCard());
     parts.push(
       `<div class="hint foot"><button type="button" class="link" data-a="ds-open">Design System: link your components to the code's</button></div>`,
     );
@@ -2179,38 +2138,6 @@ const ago = (iso: string) => {
   if (s < 129600) return `${Math.round(s / 3600)} h ago`;
   return `${Math.round(s / 86400)} days ago`;
 };
-
-/** The designer's referral link, to share with designers new to CoDesignFlo (the website's Billing shows it too). */
-const referralLink = () =>
-  cloud?.referral && cloud.service.web ? `${cloud.service.web.replace(/\/$/, "")}/?ref=${cloud.referral.code}` : "";
-function referralCard(): string {
-  const r = cloud?.referral;
-  // Anyone signed in (developers refer too), not in the demo or on a self-hosted box.
-  if (!r || !referralLink() || cloud?.project?.demo || selfhost()) return "";
-  const stats = r.joined
-    ? `${r.joined} designer${r.joined === 1 ? "" : "s"} joined through you · ${r.earned} free month${r.earned === 1 ? "" : "s"} earned`
-    : "Nobody has joined through you yet.";
-  return `<div class="refer"><div class="refer-head"><b>Invite designers, get a month free</b><button type="button" class="link" data-a="ref-terms">Terms</button></div>
-    <div class="refer-text">Designers new to CoDesignFlo get their second month free, and you get a month free when it starts.</div>
-    <div class="refer-link"><code>${esc(referralLink())}</code><button type="button" class="primary" data-a="ref-copy">Copy link</button></div>
-    <div class="refer-stats">${esc(stats)}</div></div>`;
-}
-/** Copies text from the panel: Figma's plugin frame often refuses the clipboard API, so a selected textarea first. */
-function copyText(text: string): boolean {
-  const t = document.createElement("textarea");
-  t.value = text;
-  t.style.position = "fixed";
-  t.style.opacity = "0";
-  document.body.appendChild(t);
-  t.select();
-  let ok = false;
-  try {
-    ok = document.execCommand("copy");
-  } catch {}
-  t.remove();
-  if (!ok) void navigator.clipboard?.writeText(text).catch(() => undefined);
-  return ok;
-}
 
 function toast(text: string) {
   const t = $("toast");
@@ -2326,12 +2253,6 @@ $("main").addEventListener("click", async (ev) => {
     switch (b.dataset.a) {
       case "ds-open":
         await openSystem();
-        return;
-      case "ref-copy":
-        toast(copyText(referralLink()) ? "Link copied. Send it to designers new to CoDesignFlo." : `Your link: ${referralLink()}`);
-        return;
-      case "ref-terms":
-        if (cloud?.service.web) toMain({ kind: "openExternal", url: `${cloud.service.web.replace(/\/$/, "")}/terms` });
         return;
       case "ds-close":
         ds = null;

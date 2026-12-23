@@ -15,7 +15,7 @@ import { tourClear, tourMark } from "./tourmark.js";
 
 declare const __VERSION__: string;
 declare const __DEV__: boolean;
-declare const __SERVICE__: { url: string; anon: string; web: string; mode?: "cloud" | "selfhost" } | null;
+declare const __SERVICE__: { url: string; anon: string; web: string; mode?: "selfhost" } | null;
 
 // A development hot-reload re-runs this file inside the running plugin: the UI is already shown then.
 const g = globalThis as { __cdlUiShown?: boolean };

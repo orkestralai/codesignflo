@@ -1,5 +1,5 @@
-// codesignflo login — signs in to the CoDesignFlo service without typing a password here: shows a code
-// to type on the sign-in page it opens (Figma or GitHub), waits for the approval, keeps the session in ~/.codesignflo.
+// codesignflo login — signs in to the team's CoDesignFlo server without typing a password here: shows a code
+// to type on the sign-in page it opens, waits for the approval, keeps the session in ~/.codesignflo.
 import { spawn } from "node:child_process";
 import { anonClient, forgetSession, hasSession, saveSession, serviceConfig, signedIn } from "../service/client.js";
 

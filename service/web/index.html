@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>CoDesignFlo — your app in Figma, your designs in code</title>
-    <meta name="description" content="Your app in Figma, kept in sync with the code. Designers fix the look; your coding agent builds it. Open source." />
+    <meta name="description" content="Your app in Figma, kept in sync with the code. Designers fix the look; your coding agent builds it. Open source, self-hosted." />
     <link rel="canonical" href="https://codesignflo.com/" />
     <meta name="theme-color" content="#050505" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
@@ -19,17 +19,17 @@
     <meta property="og:site_name" content="CoDesignFlo" />
     <meta property="og:url" content="https://codesignflo.com/" />
     <meta property="og:title" content="CoDesignFlo — your app in Figma, your designs in code" />
-    <meta property="og:description" content="What your developers build lands in Figma, you fix the look, and their coding agent builds your fix. Developers always free, 5 designs on us." />
-    <meta property="og:image" content="https://codesignflo.com/og-card-2.png" />
+    <meta property="og:description" content="What your developers build lands in Figma, you fix the look, and their coding agent builds your fix. Free and open source, on your own server." />
+    <meta property="og:image" content="https://codesignflo.com/og-card-3.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="CoDesignFlo: your app in Figma, your designs in code. 5 designs on us, developers always free, no card needed." />
+    <meta property="og:image:alt" content="CoDesignFlo: your app in Figma, your designs in code. Free and open source, on your own server." />
     <meta property="og:locale" content="en_US" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="CoDesignFlo — your app in Figma, your designs in code" />
-    <meta name="twitter:description" content="What your developers build lands in Figma, you fix the look, and their coding agent builds your fix. Developers always free, 5 designs on us." />
-    <meta name="twitter:image" content="https://codesignflo.com/og-card-2.png" />
+    <meta name="twitter:description" content="What your developers build lands in Figma, you fix the look, and their coding agent builds your fix. Free and open source, on your own server." />
+    <meta name="twitter:image" content="https://codesignflo.com/og-card-3.png" />
     <meta name="twitter:image:alt" content="CoDesignFlo: your app in Figma, your designs in code." />
     <script type="application/ld+json">
       {
@@ -37,11 +37,11 @@
         "@type": "SoftwareApplication",
         "name": "CoDesignFlo",
         "url": "https://codesignflo.com/",
-        "image": "https://codesignflo.com/og-card-2.png",
+        "image": "https://codesignflo.com/og-card-3.png",
         "description": "Keeps a Figma copy of your app in step with the code, and turns designers' changes into instructions coding agents build.",
         "applicationCategory": "DesignApplication",
         "operatingSystem": "Figma, macOS, Windows, Linux",
-        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR", "description": "Free for developers. Each designer sends their first 5 designs to dev free, then a seat is €25 a month (VAT included). Free when self-hosted." },
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR", "description": "Free and open source. Your team runs it on its own server, with no seats or limits." },
         "isAccessibleForFree": true,
         "license": "https://opensource.org/licenses/MIT",
         "codeRepository": "https://github.com/orkestralai/codesignflo",
@@ -51,7 +51,7 @@
           "name": "OrkestralAI",
           "url": "https://orkestralai.com",
           "logo": "https://codesignflo.com/icon-512.png",
-          "sameAs": ["https://x.com/orkestralai", "https://linkedin.com/company/orkestral-ai", "https://github.com/orkestralai"]
+          "sameAs": ["https://x.com/orkestralai", "https://linkedin.com/company/orkestral-ai", "https://github.com/orkestralai", "https://www.orkestralai.com/", "https://theneverending.games/"]
         }
       }
     </script>
@@ -215,17 +215,6 @@
       .lp-section .lp-button:hover, .lp-hero .lp-button:hover { transform: rotate(-2deg) scale(1.03); }
       @media (prefers-reduced-motion: reduce) { .lp-section .lp-button:hover, .lp-hero .lp-button:hover { transform: none; } }
       /* Get started: each card's sign-in sits right under its title. */
-      .lp-card-cta { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 4px 0 22px; padding-bottom: 22px; border-bottom: 1px solid var(--linel); }
-      .lp-card .lp-card-cta .lp-button { margin-top: 0; }
-      .lp-card-cta .lp-muted { font-size: 13px; font-weight: 700; color: var(--mutedl); }
-      /* The cards' last block sits at the bottom, so buttons side by side are level. */
-      .lp-card-foot { margin-top: auto; display: flex; flex-direction: column; gap: 14px; padding-top: 8px; }
-      .lp-card-foot .lp-note { margin-top: 0; }
-      .lp-card .lp-card-foot .lp-button { margin-top: 0; }
-      /* The plugin download in a step: on its own line, with the how-to below it. */
-      .lp-card .lp-dl { display: block; margin: 12px 0 8px; }
-      .lp-card .lp-dl .lp-button { margin-top: 0; }
-      .lp-card .lp-dl-how { display: block; font-size: 13px; color: var(--mutedl); line-height: 1.5; }
       /* The FAQ's last slot: ask the support assistant. */
       .lp-ask { align-self: start; margin-top: 20px; background: var(--ink); color: #fff; padding: 26px; display: flex; flex-direction: column; align-items: flex-start; }
       .lp-ask h3 { font-size: 20px; font-weight: 900; margin: 0 0 8px; }
@@ -237,7 +226,7 @@
       .lp-product video { display: block; width: 100%; height: auto; aspect-ratio: 1920 / 1140; background: var(--product); }
       /* Footer (OrkestralAI's) and legal pages */
       .lp-footer { background: #050505; color: #fff; border-top: 1px solid rgba(255,255,255,0.1); }
-      .lp-footer-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 40px; padding: 56px 0; border-bottom: 1px solid rgba(255,255,255,0.1); }
+      .lp-footer-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr 1fr; gap: 40px; padding: 56px 0; border-bottom: 1px solid rgba(255,255,255,0.1); }
       .lp-footer-brand { color: #fff !important; font-size: 18px; letter-spacing: 0.1em; }
       .lp-footer-tagline { margin-top: 16px; max-width: 300px; font-size: 14px; font-weight: 600; line-height: 1.75; color: rgba(255,255,255,0.6); }
       .lp-footer-by { display: inline-flex; flex-direction: column; gap: 10px; margin-top: 22px; color: rgba(255,255,255,0.45) !important; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.16em; text-decoration: none; }
@@ -275,9 +264,11 @@
       .lp-404 { text-align: center; }
       .lp-404 .lp-legal-card { max-width: 640px; }
       .lp-404-links { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 18px; }
-      .lp-compare-cta { margin-top: 18px; text-align: center; }
-      .lp-compare-cta a { color: #fff !important; font-weight: 800; border-bottom: 2px solid var(--blue); padding-bottom: 2px; text-decoration: none; }
-      .lp-compare-cta a:hover { color: #93c5fd !important; }
+      .lp-server { margin: 44px 0 36px; }
+      #open-source .lp-vat { margin-top: 34px; }
+      .lp-compare-cta { margin-top: 26px; text-align: center; }
+      .lp-compare-cta a { color: var(--ink) !important; font-weight: 800; border-bottom: 2px solid var(--blue); padding-bottom: 2px; text-decoration: none; }
+      .lp-compare-cta a:hover { color: var(--blue) !important; }
       .lp-compare-lede { font-size: 17px; line-height: 1.7; text-align: center; max-width: 760px; margin: 8px auto 20px; }
       .lp-compare-note { font-size: 13px; }
       .lp-compare-post { max-width: 720px; margin: 48px auto 0; }
@@ -301,22 +292,9 @@
       .lp-legal-card ul { padding-left: 22px; margin: 6px 0 0; display: flex; flex-direction: column; gap: 6px; }
       .lp-legal-card a { color: var(--blue); text-decoration: underline; }
       .lp-nav.on { color: var(--blue); }
-      .lp-card h3.lp-price { font: 900 40px/1.1 "Space Grotesk", Inter, sans-serif; margin: 8px 0 12px; }
-      .lp-offer { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 4px; }
-      .lp-offer span { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; padding: 4px 10px; border-radius: 999px; background: var(--blue); color: #fff; }
-      .lp-offer span.lp-offer-alt { background: transparent; color: var(--blue); box-shadow: inset 0 0 0 1.5px var(--blue); }
-      .lp-card h3.lp-price .lp-was { font: 700 24px/1 "Space Grotesk", Inter, sans-serif; color: var(--mutedl); text-decoration: line-through; text-decoration-thickness: 2px; margin-right: 4px; }
       .lp-vat { margin: 16px 0 0; font-size: 13px; color: var(--mutedl); }
-      /* Pricing on black: the cards stay white. */
-      .lp-pricing .lp-card { color: var(--ink); border-color: #fff; }
-      .lp-pricing .lp-vat { color: rgba(255,255,255,0.6); }
       .lp-vat + .lp-vat { margin-top: 6px; }
-      .lp-pricing .lp-vat a { color: inherit; }
-      .lp-ref { display: inline-block; margin: 16px 0 0; font-size: 14px; }
-      /* The two price cards share their rows (label, offer, price, small print, text), so each lines up with the other. */
-      .lp-pricing .lp-card { display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: 0; align-content: start; }
       .lp-card .lp-small { font-size: 13px; color: var(--mutedl); margin: -6px 0 10px; }
-      .lp-card h3.lp-price .lp-muted { font: 600 14px/1 Inter, sans-serif; }
       .lp-center { text-align: center; max-width: 720px; margin: 24px auto 0; }
       /* Docs: the usual documentation layout (sidebar, content, "On this page"), light and dark. */
       .dx { --dx-bg: #fff; --dx-fg: #18181b; --dx-muted: #63636e; --dx-line: #e7e7ea; --dx-soft: #f6f6f8; --dx-accent: #2d6cdf; --dx-accent-soft: #eaf1fd;
@@ -481,7 +459,7 @@
       /* Cards: heavier border and a hard shadow; on hover they lift onto a blue one. */
       .lp-card { border-width: 3px; box-shadow: 8px 8px 0 var(--ink); }
       .lp-lift:hover { transform: translate(-2px, -2px); border-color: var(--ink); box-shadow: 12px 12px 0 var(--blue); }
-      .lp-dark .lp-card, .lp-pricing .lp-card { box-shadow: 8px 8px 0 var(--blue); }
+      .lp-dark .lp-card { box-shadow: 8px 8px 0 var(--blue); }
       .lp-grid { gap: 28px; }
       /* How it works: the step numbers as big outlined blue numerals. */
       .lp-loop { border: 3px solid #fff; }
@@ -508,24 +486,6 @@
       @media (max-width: 600px) { .lp-discord { padding: 32px 18px 22px; box-shadow: 6px 6px 0 var(--blue); } }
       /* Pricing: the referral offer, a blue slab with a tilted stamp, hard white shadow on the dark section. */
       /* Pricing: the launch seats left, live: a hard black chip, its number in blue, and a bar that empties. */
-      .lp-spots { display: block; margin-top: 14px; }
-      .lp-spots[hidden] { display: none; }
-      .lp-spots-line { display: inline-block; background: var(--ink); color: #fff; padding: 6px 10px; border: 2px solid var(--ink);
-        box-shadow: 4px 4px 0 var(--blue); font: 700 13px/1.2 Inter, sans-serif; text-transform: uppercase; letter-spacing: 0.04em; }
-      .lp-spots-num { color: #7aa7ff; font: 900 18px/1 "Space Grotesk", Inter, sans-serif; margin-right: 2px; }
-      .lp-spots-bar { display: block; height: 10px; margin-top: 12px; border: 2px solid var(--ink); background: #fff; }
-      .lp-spots-bar > span { display: block; height: 100%; background: var(--blue); transition: width 0.6s ease; }
-      @media (prefers-reduced-motion: reduce) { .lp-spots-bar > span { transition: none; } }
-      .lp-refer { position: relative; margin: 44px 0 34px; padding: 34px 30px 26px; background: var(--blue); color: #fff;
-        border: 3px solid #fff; box-shadow: 10px 10px 0 #fff; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 28px; }
-      .lp-refer-stamp { position: absolute; top: -17px; left: 22px; background: #fff; color: var(--ink); border: 2px solid var(--ink);
-        padding: 6px 12px; transform: rotate(-3deg); box-shadow: 4px 4px 0 var(--ink);
-        font: 900 13px/1 "Space Grotesk", Inter, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; }
-      .lp-refer-title { flex: 1 1 420px; min-width: 0; margin: 0; font: 900 clamp(22px, 3vw, 34px)/1.45 "Space Grotesk", Inter, sans-serif; text-wrap: balance; }
-      .lp-refer-hl { background: var(--ink); color: #fff; padding: 0 0.18em 0.04em; margin: 0 0.1em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-      .lp-refer-terms { color: #fff !important; font-weight: 700; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
-      .lp-refer-terms:hover { color: var(--ink) !important; }
-      @media (max-width: 600px) { .lp-refer { padding: 30px 18px 20px; box-shadow: 6px 6px 0 #fff; } }
       /* The ticker: the Day to day titles scrolling on a black band. */
       .lp-marquee { overflow: hidden; background: var(--ink); color: #fff; border-top: 4px solid var(--ink); padding: 16px 0; }
       .lp-marquee-track { display: flex; width: max-content; animation: lp-marquee 42s linear infinite; }
@@ -548,15 +508,9 @@
   </head>
   <body>
     <script>
-      // The page is written out at build time (the landing page, the comparison, a legal or docs page): someone signed in, or opening
-      // another page of the app (#/docs, #/p/…, a sign-in code), doesn't see it flash before the app draws theirs.
-      try {
-        var h = location.hash, q = location.search;
-        var signedIn = Object.keys(localStorage).some(function (k) { return k.indexOf("sb-") === 0 && /-auth-token$/.test(k); });
-        var legal = /^\/(privacy|terms|impressum|cookies|security|compare|docs\/[a-z0-9-]+)(\.html|\/)?$/.test(location.pathname);
-        if (!legal && ((h.indexOf("#/") === 0 && h !== "#/") || /[?&](code|mcp)=/.test(q) || signedIn))
-          document.documentElement.classList.add("app-only");
-      } catch (e) {}
+      // The website's pages are written out at build time: someone opening another one (#/docs/…) doesn't see the
+      // home page flash before it's drawn.
+      if (location.hash.indexOf("#/") === 0 && location.hash !== "#/") document.documentElement.classList.add("app-only");
     </script>
     <style>html.app-only #app > [data-prerendered] { visibility: hidden; }</style>
     <main id="app"><p class="narrow">Loading…</p></main>

@@ -1,42 +1,30 @@
-// The CoDesignFlo web app: sign-in (for the plugin, the CLI and coding agents) and the project dashboard —
-// what waits on whom, the history, Live updates, people and settings. Everything is read and written as the
-// signed-in person, straight from the service (row-level security decides what they see); a project's page
-// reloads by itself when something happens in it (realtime signal).
+// The CoDesignFlo server's web app: sign-in (for people, the plugin, the CLI and coding agents) and the project
+// dashboard — what waits on whom, the history, Live updates, people and settings. Everything is read and written as
+// the signed-in person, straight from the service (row-level security decides what they see); a project's page
+// reloads by itself when something happens in it (realtime signal). codesignflo.com, which hosts no projects, is
+// site.ts.
 import { type ComponentState, fold, type LedgerEvent, readEvent } from "@codesignflo/core";
 import { createClient, type RealtimeChannel, type Session } from "@supabase/supabase-js";
 import { message } from "../../mcp/messages.ts";
-import { ADMIN_VIEWS, type AdminView, adminPage, isAdmin, wireAdminBilling } from "./admin.ts";
+import { ADMIN_VIEWS, type AdminView, adminPage, isAdmin, wireAdmins } from "./admin.ts";
 import { agents, FIRST_PROMPT } from "./agents.ts";
-import { counterView, forgetSource, initConsent, storedSource } from "./consent.ts";
+import { DOC_SLUGS } from "./docs.ts";
 import { logoSvg } from "./logo.ts";
-import { billingHtml, billingNotice, CODE_RE, confirmCheckout, goToStripe, myBilling, myReferrals, mySeats, refreshBilling } from "./billing.ts";
-import { DOC_SLUGS, docHtml, docIndex, docTitle } from "./docs.ts";
-import { landingHtml, showLaunchSpots } from "./landing.ts";
-import { launchOn } from "./pricing.ts";
-import { COMPARE_TITLE, compareHtml } from "./compare.ts";
-import { LEGAL_PAGES, LEGAL_TITLES, type LegalPage, legalHtml } from "./legal.ts";
+import { docPage } from "./pages.ts";
 
 type Config = {
   url: string;
   anon: string;
-  devEmail?: boolean;
-  pluginUrl?: string;
-  communityUrl?: string;
   mcpUrl?: string;
-  /** CoDesignFlo's cloud: the sign-in buttons (SIGNIN_METHODS); absent: Figma and GitHub. */
-  signIn?: SignInMethod[];
-  /** A self-hosted box ("selfhost"); absent: CoDesignFlo's cloud. */
-  mode?: "selfhost";
-  /** Self-hosted: the box sends emails (SMTP set up): invitations are emailed. */
+  /** This server sends emails (SMTP set up): invitations are emailed. */
   emails?: boolean;
-  /** Self-hosted: Supabase Auth can email sign-in links (its SMTP is set up). */
+  /** Supabase Auth can email sign-in links (its SMTP is set up). */
   magicLink?: boolean;
-  /** Self-hosted: OAuth providers set up on the box's Supabase Auth (none by default). */
+  /** OAuth providers set up on this server's Supabase Auth (none by default). */
   providers?: ("figma" | "github")[];
-  /** Self-hosted: invitations need their sign-up code (the box doesn't prove emails by email). */
+  /** Invitations need their sign-up code (the server doesn't prove emails by email). */
   codes?: boolean;
 };
-type SignInMethod = "figma" | "google" | "github" | "email";
 type Project = { project_id: string; name: string; role: string; has_code: boolean; file_name: string | null };
 type Person = {
   email: string | null;
@@ -66,42 +54,9 @@ let recovering = /[#&]type=recovery(&|$)/.test(location.hash);
  * the address is never used — a link someone else sent could carry theirs (one click would sign them in as you).
  */
 const deviceSignIn = params.has("code");
-/** A coding agent connecting to the hosted MCP (OAuth): approve it instead of a device code. */
+/** A coding agent connecting to the MCP (OAuth): approve it instead of a device code. */
 const mcpRequest = params.get("mcp") ?? "";
-/**
- * A designer's referral link (?ref=CODE): the code is kept in this browser (it survives the Figma or GitHub
- * sign-in) until a session exists, then offered once to the service, which binds it only to a brand-new account.
- */
-const REF_KEY = "cdf.ref";
-const refCode = (params.get("ref") ?? "").toUpperCase();
 const cfg = (await (await fetch("/config.json")).json()) as Config;
-/**
- * A self-hosted box: sign-in with email and password (invite-only), no billing, referrals or landing page; the
- * root is the app. Everything else is as on CoDesignFlo's cloud.
- */
-const SELFHOST = cfg.mode === "selfhost";
-if (!SELFHOST && /^[A-Z0-9]{4,20}$/.test(refCode)) {
-  try {
-    if (!localStorage.getItem(REF_KEY)) localStorage.setItem(REF_KEY, refCode);
-  } catch {
-    // private window: the link just isn't remembered
-  }
-}
-const forgetRef = () => {
-  try {
-    localStorage.removeItem(REF_KEY);
-  } catch {
-    // nothing kept anyway
-  }
-};
-const storedRef = () => {
-  if (SELFHOST) return null;
-  try {
-    return localStorage.getItem(REF_KEY);
-  } catch {
-    return null;
-  }
-};
 // Back from Figma or GitHub, the sign-in comes after the page's own route (#/admin#access_token=…), and the
 // Supabase client only reads it right after the first #: move it there, and put the route back once read.
 const returnRoute = (() => {
@@ -155,7 +110,7 @@ function handOver() {
 /** GitHub signs in with whichever account is open in the browser unless asked to show its account picker. */
 const GITHUB_PICK = { prompt: "select_account" };
 
-/** A Supabase Auth error as the person should read it (self-hosted sign-in). */
+/** A Supabase Auth error as the person should read it. */
 function authError(m: string): string {
   // The sign-up guard's refusal (Supabase Auth answers it as "Database error saving new user").
   if (/database error saving new user|ask a teammate to invite you/i.test(m))
@@ -170,8 +125,8 @@ function authError(m: string): string {
   return m;
 }
 
-/** A self-hosted box's sign-in: email and password (sign in, or create an account), a sign-in link when it emails. */
-function selfhostSignIn(mode: "signin" | "signup" = "signin", error = "", notice = "", typed = "") {
+/** Signing in: email and password (sign in, or create an account), a sign-in link when it emails. */
+function signInScreen(mode: "signin" | "signup" = "signin", error = "", notice = "", typed = "") {
   const signup = mode === "signup";
   document.title = `${signup ? "Create your account" : "Sign in"} — CoDesignFlo`;
   const back = location.href;
@@ -206,7 +161,7 @@ function selfhostSignIn(mode: "signin" | "signup" = "signin", error = "", notice
   };
   $("switch")!.onclick = (e) => {
     e.preventDefault();
-    selfhostSignIn(signup ? "signin" : "signup", "", "", email());
+    signInScreen(signup ? "signin" : "signup", "", "", email());
   };
   $<HTMLFormElement>("pwForm")!.onsubmit = async (e) => {
     e.preventDefault();
@@ -219,138 +174,25 @@ function selfhostSignIn(mode: "signin" | "signup" = "signin", error = "", notice
         password,
         options: { emailRedirectTo: back, ...(code ? { data: { codesignflo_code: code } } : {}) },
       });
-      if (err) return selfhostSignIn(mode, authError(err.message), "", email());
+      if (err) return signInScreen(mode, authError(err.message), "", email());
       // With email confirmations on (a box with SMTP), the account waits for its link.
-      if (!data.session) return selfhostSignIn("signin", "", `Almost there: open the link we emailed to ${email()}, then sign in.`, email());
+      if (!data.session) return signInScreen("signin", "", `Almost there: open the link we emailed to ${email()}, then sign in.`, email());
     } else {
       const { error: err } = await sb.auth.signInWithPassword({ email: email(), password });
-      if (err) return selfhostSignIn(mode, authError(err.message), "", email());
+      if (err) return signInScreen(mode, authError(err.message), "", email());
     }
     void route();
   };
   on("magic", async () => {
-    if (!email()) return selfhostSignIn(mode, "Type your email first.", "", "");
+    if (!email()) return signInScreen(mode, "Type your email first.", "", "");
     busy(true);
     const { error: err } = await sb.auth.signInWithOtp({ email: email(), options: { emailRedirectTo: back } });
-    if (err) return selfhostSignIn(mode, authError(err.message), "", email());
-    selfhostSignIn(mode, "", `Check your inbox: a sign-in link to ${email()} is on its way.`, email());
+    if (err) return signInScreen(mode, authError(err.message), "", email());
+    signInScreen(mode, "", `Check your inbox: a sign-in link to ${email()} is on its way.`, email());
   });
   for (const p of cfg.providers ?? [])
     on(`oauth-${p}`, () => void sb.auth.signInWithOAuth({ provider: p, options: { redirectTo: back, ...(p === "github" ? { queryParams: GITHUB_PICK } : {}) } }));
   (typed ? $<HTMLInputElement>("pw") : $<HTMLInputElement>("email"))?.focus();
-}
-
-/** The cloud's sign-in methods, in the order they're shown. */
-const SIGN_IN: SignInMethod[] = (["figma", "google", "github", "email"] as const).filter((m) =>
-  (cfg.signIn?.length ? cfg.signIn : ["figma", "github"]).includes(m),
-);
-const PROVIDER_NAME = { figma: "Figma", google: "Google", github: "GitHub" } as const;
-
-
-/** Signs in with Figma, Google or GitHub, coming back to `back`. */
-function oauth(provider: "figma" | "google" | "github", back: string) {
-  void sb.auth.signInWithOAuth({ provider, options: { redirectTo: back, ...(provider === "github" ? { queryParams: GITHUB_PICK } : {}) } });
-}
-
-function signInScreen(error = "", notice = "", typed = "", mode: "signin" | "signup" = "signin") {
-  if (SELFHOST) return selfhostSignIn("signin", error);
-  const signup = mode === "signup";
-  document.title = `${signup ? "Create your account" : "Sign in"} — CoDesignFlo`;
-  const back = location.href;
-  const providers = SIGN_IN.filter((m) => m !== "email") as ("figma" | "google" | "github")[];
-  const email = SIGN_IN.includes("email");
-  show(`<section class="narrow">
-    <p class="muted" style="margin:0 0 18px"><a href="#/">← CoDesignFlo home</a></p>
-    <h1>${signup ? "Create your CoDesignFlo account" : "Sign in to CoDesignFlo"}</h1>
-    <p>Use whichever you like, designer or developer.${email ? "" : " New here? Signing in creates your account."}</p>
-    ${providers.map((p, i) => `<button ${i === 0 ? 'class="primary" ' : ""}id="oauth-${p}" type="button">Continue with ${PROVIDER_NAME[p]}</button>`).join("")}
-    ${
-      email
-        ? `<form id="pwForm" style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
-      ${providers.length ? `<p class="muted" style="margin:0">Or with your email:</p>` : ""}
-      <input id="email" type="email" placeholder="email" autocomplete="email" required value="${esc(typed)}" aria-label="Email">
-      <input id="pw" type="password" placeholder="${signup ? "password (8 characters or more)" : "password"}" autocomplete="${signup ? "new-password" : "current-password"}" required ${signup ? 'minlength="8"' : ""} aria-label="Password">
-      <button ${providers.length ? "" : 'class="primary" '}id="pwGo" type="submit">${signup ? "Create account" : "Sign in"}</button>
-    </form>
-    ${signup ? "" : `<p class="muted" style="margin:8px 0 0"><a href="#" id="magic">Email me a sign-in link instead</a> · <a href="#" id="forgot">Forgot your password?</a></p>`}
-    <p class="muted">${signup ? `Already have an account? <a href="#" id="switch">Sign in</a>` : `No account yet? <a href="#" id="switch">Create one</a> with your email, or continue with ${providers.length ? "one of the above" : "a sign-in link"}.`}</p>`
-        : ""
-    }
-    ${
-      cfg.devEmail && !email
-        ? `<div class="dev"><p>Local development: email</p><input id="devEmail" type="email" placeholder="email"><input id="devPw" type="password" placeholder="password (8+)"><button id="emailgo">Sign in / sign up</button></div>`
-        : ""
-    }
-    ${errorLine(error)}${notice ? `<p class="notice" role="status">${esc(notice)}</p>` : ""}
-  </section>`);
-  for (const p of providers) on(`oauth-${p}`, () => oauth(p, back));
-  const typedEmail = () => $<HTMLInputElement>("email")?.value.trim() ?? "";
-  const busy = (yes: boolean) => {
-    const b = $<HTMLButtonElement>("pwGo");
-    if (b) b.disabled = yes;
-  };
-  const form = $<HTMLFormElement>("pwForm");
-  if (form)
-    form.onsubmit = async (e) => {
-      e.preventDefault();
-      const address = typedEmail();
-      const password = $<HTMLInputElement>("pw")!.value;
-      busy(true);
-      if (signup) {
-        // Auth confirms the address by email first (the link comes back here, signed in).
-        const { data, error: err } = await sb.auth.signUp({ email: address, password, options: { emailRedirectTo: back } });
-        if (err) return signInScreen(authError(err.message), "", address, mode);
-        // Auth answers the same for an address that already has an account (it emails nothing then, so nobody can
-        // find out which addresses have one): the message covers both.
-        if (!data.session)
-          return signInScreen(
-            "",
-            `Almost there: if ${address} is new here, open the link we've emailed it (in this browser), and you're in. Already have an account with it (from Google, GitHub or Figma too)? Sign in, or use Forgot your password to give it one.`,
-            address,
-            "signin",
-          );
-      } else {
-        const { error: err } = await sb.auth.signInWithPassword({ email: address, password });
-        if (err) return signInScreen(authError(err.message), "", address, mode);
-      }
-      void route();
-    };
-  const link = $("switch");
-  if (link)
-    link.onclick = (e) => {
-      e.preventDefault();
-      signInScreen("", "", typedEmail(), signup ? "signin" : "signup");
-    };
-  const needEmail = (then: (address: string) => Promise<void>) => async (e: Event) => {
-    e.preventDefault();
-    const address = typedEmail();
-    if (!address) return signInScreen("Type your email first.", "", "", mode);
-    await then(address);
-  };
-  const magic = $("magic");
-  if (magic)
-    magic.onclick = needEmail(async (address) => {
-      // The link comes back here (a device code's page too: the code is typed, never taken from the address).
-      const { error: err } = await sb.auth.signInWithOtp({ email: address, options: { emailRedirectTo: back } });
-      if (err) return signInScreen(linkError(err.message), "", address);
-      signInScreen("", `Check your inbox: a sign-in link to ${address} is on its way. Open it in this browser.`, address);
-    });
-  const forgot = $("forgot");
-  if (forgot)
-    forgot.onclick = needEmail(async (address) => {
-      // The link signs them in and asks for a new password (Auth's PASSWORD_RECOVERY: newPasswordScreen).
-      const { error: err } = await sb.auth.resetPasswordForEmail(address, { redirectTo: back });
-      if (err) return signInScreen(linkError(err.message), "", address);
-      signInScreen("", `If there's an account for ${address}, a link to set a new password is on its way. Open it in this browser.`, address);
-    });
-  on("emailgo", async () => {
-    const devEmail = $<HTMLInputElement>("devEmail")!.value;
-    const password = $<HTMLInputElement>("devPw")!.value;
-    let r = await sb.auth.signInWithPassword({ email: devEmail, password });
-    if (r.error) r = (await sb.auth.signUp({ email: devEmail, password })) as typeof r;
-    if (r.error) return signInScreen(r.error.message);
-    void route();
-  });
 }
 
 /** Back from a "set a new password" link (signed in by it): the new password, then on as usual. */
@@ -375,13 +217,6 @@ function newPasswordScreen(error = "") {
   };
 }
 
-/** Auth's answer to a sign-in link request, said plainly. */
-function linkError(m: string): string {
-  if (/rate limit|only request this after|too many/i.test(m)) return "A link was sent a moment ago. Check your inbox, or try again in a minute.";
-  if (/invalid|validate email|format/i.test(m)) return "That doesn't look like an email address.";
-  return m;
-}
-
 type AgentRequest = { client_name: string | null; to: { kind: "loopback"; port: string } | { kind: "known"; name: string; host: string } };
 
 /** What the MCP server says about a request (the name is the client's own; where it goes is checked there). */
@@ -394,7 +229,7 @@ async function agentRequest(): Promise<AgentRequest | null> {
   }
 }
 
-/** A coding agent asks to connect (OAuth through the hosted MCP). */
+/** A coding agent asks to connect (OAuth through this server's MCP). */
 async function approveAgent(session: Session, error = "") {
   const info = await agentRequest();
   if (!info) return show(`<section class="narrow"><h1>This link expired</h1><p>Connect again from your coding agent.</p></section>`);
@@ -426,42 +261,6 @@ async function approveAgent(session: Session, error = "") {
     if (r.state) to.searchParams.set("state", r.state);
     show(`<section class="narrow"><h1>Connected</h1><p>Go back to your coding agent. You can close this tab.</p></section>`);
     location.href = to.toString();
-  });
-}
-
-/**
- * Once after signing in (and again when the Terms or the Privacy policy change): agreeing to them, needed to use
- * CoDesignFlo, and product news by email, optional. Recorded in the service (consents), with the version agreed to.
- * Every sign-in comes through this website (the plugin's and the CLI's codes, coding agents too), so it's asked here.
- */
-function consentScreen(session: Session, error = "") {
-  show(`<section class="narrow"><h1>Before you start</h1>
-    <p>Signed in as ${esc(session.user.email ?? session.user.id)}. To use CoDesignFlo, please agree to its Terms and Privacy policy.</p>
-    <div class="consent-box">
-      <label class="check"><input type="checkbox" id="agreeTerms"><span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms</a> and the <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a>.</span></label>
-      <label class="check"><input type="checkbox" id="agreeNews"><span>Email me product news and offers now and then (optional, you can stop any time).</span></label>
-    </div>
-    <div class="row"><button class="primary" id="agree" disabled>Continue</button><button id="disagree">Don't agree</button></div>
-    <p class="muted">If you don't agree, you're signed out. To delete your account, write to contact@orkestralai.com.</p>
-    ${errorLine(error)}</section>`);
-  const terms = $<HTMLInputElement>("agreeTerms")!;
-  const agree = $<HTMLButtonElement>("agree")!;
-  terms.onchange = () => {
-    agree.disabled = !terms.checked;
-  };
-  on("disagree", async () => {
-    await sb.auth.signOut({ scope: "local" });
-    void route();
-  });
-  on("agree", async () => {
-    agree.disabled = true;
-    const { error: e } = await sb.rpc("record_consent", {
-      p_terms: terms.checked,
-      p_marketing: $<HTMLInputElement>("agreeNews")!.checked,
-      p_source: mcpRequest ? "agent" : "web",
-    });
-    if (e) return consentScreen(session, e.message);
-    void route();
   });
 }
 
@@ -503,7 +302,7 @@ function approveDevice(session: Session, error = "", typed = "") {
   });
 }
 
-/** Whether the signed-in person is one of CoDesignFlo's admins (asked once per sign-in). */
+/** Whether the signed-in person is one of this server's admins (asked once per sign-in). */
 let admin: Promise<boolean> | null = null;
 let adminFor = "";
 function frame(session: Session, crumbs: string, body: string) {
@@ -516,7 +315,7 @@ function frame(session: Session, crumbs: string, body: string) {
       <span class="grow"></span>
       <a href="#/admin" id="adminLink" hidden>Admin</a>
       <a href="#/docs/developers">Docs</a>
-      ${SELFHOST ? `<a href="#/setup">Set up</a>` : `<a href="#/billing">Billing</a>`}
+      <a href="#/setup">Set up</a>
       <a href="#/connect">Connect your agent</a>
       <span class="muted">${esc(session.user.email ?? "")}</span>
       <button id="signout" class="small">Sign out</button>
@@ -568,10 +367,10 @@ function connectCard(intro = true): string {
   </div>`;
 }
 
-/** This server's address, for the plugin's and the CLI's sign-in on a self-hosted box. */
+/** This server's address, for the plugin's and the CLI's sign-in. */
 const ORIGIN = location.origin;
 
-/** The box's public address (PUBLIC_URL): what the plugin and the CLI are made for, whatever address this page has. */
+/** The server's public address (PUBLIC_URL): what the plugin and the CLI are made for, whatever address this page has. */
 const BOX = (() => {
   try {
     return new URL(MCP_URL).origin;
@@ -581,13 +380,13 @@ const BOX = (() => {
 })();
 const BOX_LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(BOX).hostname);
 
-const SELFHOST_START = `<div class="card"><h2>Getting started on this server</h2><ol>
+const GETTING_STARTED = `<div class="card"><h2>Getting started on this server</h2><ol>
   <li><b>Designers:</b> install this server's Figma plugin (<a href="#/setup">Set up</a>), open your team's file, sign in from the plugin and choose <i>Start a project for this file</i>. Invite your developer from <i>People</i>.</li>
   <li><b>Developers:</b> point the CLI at this server and connect your coding agent (<a href="#/setup">Set up</a>), then ask it to "${FIRST_PROMPT}".</li>
   <li>People join by invitation: invite their email, then they create their account on this server with it.</li>
 </ol></div>`;
 
-/** A self-hosted box's Set up page: the Figma plugin for this box, the CLI, the agent, and who can join. */
+/** The Set up page: the Figma plugin for this server, the CLI, the agent, and who can join. */
 async function setupPage(session: Session) {
   frame(session, ` <span class="muted">/</span> Set up`, "<p class=\"muted\">Loading…</p>");
   const [admin, zip] = await Promise.all([
@@ -621,7 +420,7 @@ async function setupPage(session: Session) {
       <p class="muted">On macOS, Windows or Linux, with Node 22. Once per computer, in a terminal:</p>
       ${codeBlock(`npx @codesignflo/cli connect ${BOX}
 npx @codesignflo/cli login`)}
-      <p class="muted">Then connect your coding agent to this server's MCP (<a href="#/connect">how, for each agent</a>) and ask it, in your app's folder, to "${FIRST_PROMPT}". To use codesignflo.com again later: <code>npx @codesignflo/cli connect --cloud</code>.</p>
+      <p class="muted">Then connect your coding agent to this server's MCP (<a href="#/connect">how, for each agent</a>) and ask it, in your app's folder, to "${FIRST_PROMPT}".</p>
     </div>
     <div class="card"><h2>Who can join</h2>
       <p class="muted">People join by invitation: invite their email from <i>People</i> in a project, then they create their account at <code>${esc(BOX)}</code> with that email${
@@ -637,12 +436,6 @@ npx @codesignflo/cli login`)}
   );
 }
 
-const GETTING_STARTED = `<div class="card"><h2>Getting started</h2><ol>
-  <li><b>Designer:</b> install the CoDesignFlo Figma plugin (<a href="/plugin.zip" download>download it</a>, unzip it, then in the Figma desktop app: Plugins › Development › Import plugin from manifest), open your team's file, sign in and choose <i>Start a project for this file</i>. Invite your developer from <i>People</i>.</li>
-  <li><b>Developer:</b> connect your coding agent (<a href="#/connect">how, for each agent</a>) and ask it to "${FIRST_PROMPT}".</li>
-  <li>Either side can start; invitations by email turn into memberships the next time that person signs in.</li>
-</ol></div>`;
-
 /** Signed in with GitHub, or a developer somewhere: the agent setup comes first. */
 const developer = (session: Session, projects: Project[]) =>
   session.user.app_metadata?.provider === "github" || projects.some((p) => p.role === "developer");
@@ -650,13 +443,6 @@ const developer = (session: Session, projects: Project[]) =>
 function connectPage(session: Session) {
   frame(session, ` <span class="muted">/</span> Connect your coding agent`, connectCard());
 }
-
-/**
- * Works on the design side somewhere (a designer, or an admin who signed in with Figma or started a project from
- * Figma): seats concern them.
- */
-const designs = (session: Session, projects: Project[], designSide: boolean) =>
-  projects.some((p) => p.role === "designer" || (p.role === "admin" && (designSide || session.user.app_metadata?.provider === "figma")));
 
 /** A request that didn't reach the service (a network drop, a phone switching networks): tried again once. */
 const offline = (e: { message?: string } | null) => !!e?.message && /failed to fetch|network ?error|load failed/i.test(e.message);
@@ -672,11 +458,7 @@ const reachError = (e: { message?: string } | null) =>
 
 async function projectsPage(session: Session) {
   await retried(() => sb.rpc("accept_invitations"));
-  const [{ data, error }, billing, me] = await Promise.all([
-    retried(() => sb.rpc("my_projects")),
-    SELFHOST ? null : myBilling(sb),
-    SELFHOST ? null : sb.from("profiles").select("design_side").eq("id", session.user.id).maybeSingle(),
-  ]);
+  const { data, error } = await retried(() => sb.rpc("my_projects"));
   const projects = (data ?? []) as Project[];
   // A developer whose agent isn't connected to any code yet starts there; afterwards it stays at the bottom.
   const dev = developer(session, projects);
@@ -684,9 +466,7 @@ async function projectsPage(session: Session) {
   frame(
     session,
     "",
-    `<h1>Your projects</h1>${errorLine(reachError(error))}${!SELFHOST && designs(session, projects, me?.data?.design_side === true) ? billingNotice(billing) : ""}${
-      storedRef() && billing && !billing.subscribed ? `<div class="notice">You have a code: your second month can be free. <a href="#/billing">Activate it in Billing</a></div>` : ""
-    }
+    `<h1>Your projects</h1>${errorLine(reachError(error))}
     ${first ? connectCard() : ""}
     ${
       projects.length
@@ -699,7 +479,7 @@ async function projectsPage(session: Session) {
         : `<p class="muted">You're not in a project yet. Projects start from the Figma plugin or from a coding agent; someone in one can invite you by email.</p>`
     }
     ${dev && !first ? connectCard() : ""}
-    ${SELFHOST ? SELFHOST_START : GETTING_STARTED}`,
+    ${GETTING_STARTED}`,
   );
 }
 
@@ -878,8 +658,8 @@ async function live(id: string): Promise<string> {
     : `<p class="muted">Nothing uploaded from code yet. The developer's coding agent uploads Live updates when it syncs on the Live branch.</p>`;
 }
 
-/** A self-hosted box that doesn't send emails: invitations are passed on by hand. */
-const NO_EMAILS = SELFHOST && !cfg.emails;
+/** A server that doesn't send emails: invitations are passed on by hand. */
+const NO_EMAILS = !cfg.emails;
 
 /** How a pending invitation's email went. */
 function emailLine(p: Person, code?: string): string {
@@ -965,13 +745,9 @@ async function settingsTab(
       </select><button id="setMode" ${dev ? "" : "disabled"}>Save</button></div>
       ${dev ? "" : '<p class="muted">Developers choose these.</p>'}
     </div>
-    <div class="card"><h2>${SELFHOST ? "Diagnostics" : "Help improve CoDesignFlo"}</h2>
-      <p class="muted">${
-        SELFHOST
-          ? "CoDesignFlo records how it does here, on this server, in structure and numbers only: what failed and where in CoDesignFlo, how long each step took, which versions ran, and where Live differs from the app by kind and size — never your app's words, names or pictures. This server's admins see it."
-          : "CoDesignFlo always tells its team how it does here in structure and numbers only: what failed and where in CoDesignFlo, how long each step took, which versions ran, and where Live differs from the app by kind and size — never your app's words, names or pictures."
-      }</p>
-      <label class="check"><input type="checkbox" id="shareContent" ${s.shareContent ? "checked" : ""} ${dev ? "" : "disabled"}> Also keep content when something goes wrong: the sync's log and reports your coding agent files (kept 90 days, seen only by ${SELFHOST ? "this server's admins" : "CoDesignFlo's team"})</label>
+    <div class="card"><h2>Diagnostics</h2>
+      <p class="muted">CoDesignFlo records how it does here, on this server, in structure and numbers only: what failed and where in CoDesignFlo, how long each step took, which versions ran, and where Live differs from the app by kind and size — never your app's words, names or pictures. This server's admins see it.</p>
+      <label class="check"><input type="checkbox" id="shareContent" ${s.shareContent ? "checked" : ""} ${dev ? "" : "disabled"}> Also keep content when something goes wrong: the sync's log and reports your coding agent files (kept 90 days, seen only by this server's admins)</label>
     </div>
     <div class="card"><h2>Notifications</h2>
       ${NO_EMAILS ? "" : `<label class="check"><input type="checkbox" id="emails" ${emails === false ? "" : "checked"}> Email me when there's something for me (${esc(session.user.email ?? "")})</label>`}
@@ -1068,354 +844,24 @@ function wire(session: Session, id: string) {
     };
 }
 
-/**
- * In-page links (data-scroll) scroll to their section, without touching the address (the app routes on it).
- * From another page (the footer on a legal page), they open the landing page first.
- */
-function wireScroll() {
-  for (const a of app.querySelectorAll<HTMLAnchorElement>("[data-scroll]"))
-    a.onclick = (e) => {
-      e.preventDefault();
-      const id = a.dataset.scroll!;
-      const go = () => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
-      if (document.getElementById(id)) return go();
-      pendingScroll = id;
-      location.hash = "#/";
-    };
-  if (pendingScroll) {
-    const id = pendingScroll;
-    pendingScroll = "";
-    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }));
-  }
-}
-let pendingScroll = "";
-
-/** The privacy policy, the terms, the impressum or cookies and storage: for everyone, signed in or not. */
-function legalPage(which: LegalPage) {
-  show(legalHtml(which));
-  document.title = `${LEGAL_TITLES[which]} — CoDesignFlo`;
-  window.scrollTo(0, 0);
-  wireScroll();
-}
-
-/** How CoDesignFlo compares with other tools: for everyone, signed in or not. */
-function comparePage() {
-  show(compareHtml());
-  document.title = `${COMPARE_TITLE} — CoDesignFlo`;
-  window.scrollTo(0, 0);
-  wireScroll();
-}
-
-/** The documentation: for everyone, signed in or not. #/docs/<page>[/<section>]. */
-let docSpy: IntersectionObserver | null = null;
-let docClickWired = false;
-function docPage(slug: string, sec = "") {
-  const ctx = { mcpUrl: MCP_URL };
-  show(docHtml(slug, ctx));
-  // The top bar's links to the landing page's sections (How it works, Pricing).
-  wireScroll();
-  document.title = `${docTitle(slug)} — CoDesignFlo docs`;
-  const goSec = (id: string, smooth = true) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: smooth ? "smooth" : "auto" });
-    window.history.replaceState(null, "", `#/docs/${slug}${id ? `/${id}` : ""}`);
-  };
-  if (sec) requestAnimationFrame(() => goSec(sec, false));
-  else window.scrollTo(0, 0);
-  // Section links ("On this page", heading anchors): scroll, and keep the address shareable.
-  for (const a of app.querySelectorAll<HTMLAnchorElement>("[data-doc-sec]"))
-    a.onclick = (e) => {
-      e.preventDefault();
-      goSec(a.dataset.docSec!);
-    };
-  // Copy buttons on code blocks.
-  for (const b of app.querySelectorAll<HTMLButtonElement>("[data-copy]"))
-    b.onclick = async () => {
-      const text = b.closest(".dx-code")?.querySelector("code")?.textContent ?? "";
-      try {
-        await navigator.clipboard.writeText(text);
-        b.textContent = "Copied";
-      } catch {
-        b.textContent = "Select and copy";
-      }
-      setTimeout(() => (b.textContent = "Copy"), 1500);
-    };
-  // Tabs (one panel per coding agent).
-  for (const t of app.querySelectorAll<HTMLButtonElement>("[data-tab]"))
-    t.onclick = () => {
-      for (const o of app.querySelectorAll<HTMLButtonElement>("[data-tab]")) o.classList.toggle("on", o === t);
-      for (const p of app.querySelectorAll<HTMLElement>("[data-panel]")) p.hidden = p.dataset.panel !== t.dataset.tab;
-    };
-  // The sidebar on small screens.
-  const side = app.querySelector<HTMLElement>("[data-dx-side]");
-  const menu = app.querySelector<HTMLButtonElement>("[data-dx-menu]");
-  if (menu && side) menu.onclick = () => side.classList.toggle("open");
-  // "On this page" follows the reader.
-  docSpy?.disconnect();
-  const toc = [...app.querySelectorAll<HTMLAnchorElement>(".dx-toc [data-doc-sec]")];
-  if (toc.length && "IntersectionObserver" in window) {
-    docSpy = new IntersectionObserver(
-      (entries) => {
-        const top = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-        if (top) for (const a of toc) a.classList.toggle("on", a.dataset.docSec === top.target.id);
-      },
-      { rootMargin: "-72px 0px -70% 0px" },
-    );
-    for (const h of app.querySelectorAll(".dx-content h2[id]")) docSpy.observe(h);
-  }
-  // Search: pages and their sections.
-  const input = app.querySelector<HTMLInputElement>("[data-dx-search]");
-  const out = app.querySelector<HTMLElement>("[data-dx-results]");
-  if (input && out) {
-    const index = docIndex(ctx);
-    const render = () => {
-      const q = input.value.trim().toLowerCase();
-      if (!q) return void (out.hidden = true);
-      const words = q.split(/\s+/);
-      const hits = index
-        .map((e) => {
-          const hay = `${e.title} ${e.where} ${e.text}`.toLowerCase();
-          if (!words.every((w) => hay.includes(w))) return null;
-          return { e, score: (e.title.toLowerCase().includes(q) ? 0 : 1) + (e.sec ? 0.5 : 0) };
-        })
-        .filter((h): h is NonNullable<typeof h> => !!h)
-        .sort((a, b) => a.score - b.score)
-        .slice(0, 8);
-      out.innerHTML = hits.length
-        ? hits.map(({ e }) => `<a href="#/docs/${e.slug}${e.sec ? `/${e.sec}` : ""}"><b>${esc(e.title)}</b><span>${esc(e.where)}</span></a>`).join("")
-        : `<p>No results for “${esc(input.value)}”</p>`;
-      out.hidden = false;
-    };
-    input.oninput = render;
-    input.onfocus = render;
-    input.onkeydown = (e) => {
-      if (e.key === "Escape") {
-        input.value = "";
-        out.hidden = true;
-      }
-      if (e.key === "Enter") out.querySelector<HTMLAnchorElement>("a")?.click();
-    };
-    if (!docClickWired) {
-      docClickWired = true;
-      document.addEventListener("click", (e) => {
-        const r = app.querySelector<HTMLElement>("[data-dx-results]");
-        if (r && !(e.target as HTMLElement).closest(".dx-search")) r.hidden = true;
-      });
-    }
-  }
-}
-
-/** Billing: my seat, the seats I pay for, and Stripe. */
-let backFromCheckout: { at: number } | null = null;
-async function billingPage(session: Session, error = "") {
-  const me = session.user.email ?? "";
-  frame(session, ' / <a href="#/billing">Billing</a>', '<p class="muted">Loading…</p>');
-  // Back from Checkout: confirmed with Stripe first, then the page waits a minute at most for it to show.
-  const back = /[?&]session=(cs_[A-Za-z0-9_]+)/.exec(location.hash)?.[1];
-  if (location.hash.includes("done=1")) {
-    // Confirmed once; then the page only looks again.
-    if (!backFromCheckout) {
-      backFromCheckout = { at: Date.now() };
-      if (back) await confirmCheckout(session.access_token, back);
-    }
-  } else backFromCheckout = null;
-  // Each visit (not the waiting page's looks): the subscription read again from Stripe, so a cancellation or a
-  // change made in Stripe shows even when its webhook didn't arrive.
-  if (location.hash.includes("refresh=1")) window.history.replaceState(null, "", "#/billing");
-  if (!backFromCheckout || !back) await refreshBilling(session.access_token);
-  const [b, seats, referrals, spots] = await Promise.all([myBilling(sb), mySeats(sb), myReferrals(sb), sb.rpc("launch_spots")]);
-  const launchLeft = (spots.data as { remaining: number }[] | null)?.[0]?.remaining ?? 0;
-  const done: "" | "waiting" | "slow" = !backFromCheckout || b?.subscribed ? "" : Date.now() - backFromCheckout.at < 60_000 ? "waiting" : "slow";
-  // Shown: the address goes back to plain Billing (a reload doesn't confirm again).
-  if (backFromCheckout && done !== "waiting") {
-    backFromCheckout = null;
-    window.history.replaceState(null, "", "#/billing");
-  }
-  frame(session, ' / <a href="#/billing">Billing</a>', billingHtml(b, seats, me, done, error, referrals, launchLeft, storedRef()));
-  const say = (t: string) => {
-    const m = $("seatMsg");
-    if (m) m.textContent = t;
-  };
-  const add = async (email: string) => {
-    if (!email.trim()) return say("Type the designer's email.");
-    const { data, error: e } = await sb.rpc("add_seat", { p_email: email });
-    if (e) return say(e.message);
-    const said: Record<string, string> = {
-      added: "",
-      yours: "You already pay for that seat.",
-      taken: "Someone else already pays for that designer's seat.",
-      free: "That designer is on CoDesignFlo's free list: no seat needed.",
-    };
-    if (said[data as string]) return say(said[data as string]!);
-    void billingPage(session);
-  };
-  on("seatAdd", () => void add($<HTMLInputElement>("seatEmail")?.value ?? ""));
-  on("seatMe", () => void add(me));
-  for (const btn of app.querySelectorAll<HTMLButtonElement>("[data-seat-remove]"))
-    btn.onclick = async () => {
-      btn.disabled = true;
-      const { error: e } = await sb.rpc("remove_seat", { p_email: btn.dataset.seatRemove });
-      if (e) return say(e.message);
-      void billingPage(session);
-    };
-  const go = (which: "checkout" | "portal") => async () => {
-    const b = $<HTMLButtonElement>(which === "checkout" ? "subscribe" : "portal");
-    if (b) b.disabled = true;
-    const e = await goToStripe(sb, which);
-    if (e) void billingPage(session, e);
-  };
-  on("subscribe", go("checkout"));
-  on("portal", go("portal"));
-  // A code (someone's, or a promotion's): activated, then on to the subscription for my own seat, unless someone
-  // else already pays it (the free month is then theirs).
-  const codeSay = (t: string) => {
-    const m = $("codeMsg");
-    if (m) m.textContent = t;
-  };
-  const toSubscription = async () => {
-    if (b?.state === "active") return void billingPage(session);
-    if (!seats.some((s) => s.email === me.toLowerCase())) {
-      const { data, error: e } = await sb.rpc("add_seat", { p_email: me });
-      if (e) return codeSay(e.message);
-      if (data === "taken") return void billingPage(session);
-    }
-    const e = await goToStripe(sb, "checkout");
-    if (e) void billingPage(session, e);
-  };
-  on("codeGo", () => void toSubscription());
-  on("codeRedeem", async () => {
-    const input = $<HTMLInputElement>("codeInput");
-    const code = (input?.value ?? "").trim().toUpperCase();
-    if (!CODE_RE.test(code)) return codeSay("A code is 4 to 20 letters and numbers, like PRODUCTHUNT.");
-    const btn = $<HTMLButtonElement>("codeRedeem");
-    if (btn) btn.disabled = true;
-    const { data, error: e } = await sb.rpc("redeem_referral", { p_code: code });
-    if (btn) btn.disabled = false;
-    if (e) return codeSay(e.message);
-    const said: Record<string, string> = {
-      invalid: "That code doesn't exist. Check it and try again.",
-      own: "That's your own code: share it with others instead.",
-      not_new: "Codes are for accounts that have never paid, and this one has.",
-      not_eligible: "That code can't be used with this account.",
-    };
-    if (said[data as string]) return codeSay(said[data as string]!);
-    // 'bound', or 'already' (an earlier invitation or code counts): on to paying the first month.
-    forgetRef();
-    codeSay(data === "already" ? "You already have a code: your second month is free. Opening the subscription…" : "Code activated: your second month is free. Opening the subscription…");
-    await toSubscription();
-  });
-  // Back from Checkout: Stripe tells the service in a moment.
-  if (done === "waiting") setTimeout(() => location.hash.startsWith("#/billing?done=1") && void billingPage(session), 4000);
-}
-
-/** What CoDesignFlo is and how to start, for someone not signed in (sign-in links skip it). */
-/** The launch places left on the landing page: now, then every minute while it's shown. */
-let spotsTimer: ReturnType<typeof setInterval> | undefined;
-async function launchSpots() {
-  if (!launchOn()) return;
-  const load = async () => {
-    if (!document.querySelector("[data-spots]")) {
-      clearInterval(spotsTimer);
-      spotsTimer = undefined;
-      return;
-    }
-    const { data, error } = await sb.rpc("launch_spots");
-    const left = (data as { remaining: number }[] | null)?.[0]?.remaining;
-    if (!error && typeof left === "number") showLaunchSpots(left);
-  };
-  await load();
-  if (!spotsTimer) spotsTimer = setInterval(() => void load(), 60_000);
-}
-
-function landingPage() {
-  show(
-    landingHtml({
-      mcpUrl: MCP_URL,
-      pluginUrl: cfg.pluginUrl,
-      communityUrl: cfg.communityUrl,
-      firstPrompt: FIRST_PROMPT,
-      referred: !!storedRef(),
-      signIn: SIGN_IN,
-    }),
-  );
-  document.title = "CoDesignFlo — your app in Figma, your designs in code";
-  wireScroll();
-  void launchSpots();
-  for (const b of app.querySelectorAll<HTMLButtonElement>("[data-signin]"))
-    b.onclick = () => oauth(b.dataset.signin as "figma" | "google" | "github", `${location.origin}/#/`);
-}
-
-/** admin.codesignflo.com: the admin dashboard, nothing else (a self-hosted box's name means nothing here). */
-const ADMIN_HOST = !SELFHOST && location.hostname.startsWith("admin.");
-
 /** Each route() call; a slower earlier one (still loading the session) doesn't draw over a newer page. */
 let routeSeq = 0;
 async function route() {
   const seq = ++routeSeq;
-  // The "not found" page (served with status 404 for an unknown address): it stays as written, with its links.
-  if (!location.hash && document.querySelector("#app > .lp-404")) return;
   if (recovering) return newPasswordScreen();
-  const legal = location.hash.split("/")[1] as LegalPage | undefined;
-  if (location.hash.split("/")[1] === "compare") {
-    stopListening();
-    counterView("public");
-    return comparePage();
-  }
-  if (legal && LEGAL_PAGES.includes(legal)) {
-    stopListening();
-    counterView("public");
-    return legalPage(legal);
-  }
   const [, first, doc] = location.hash.split("/");
   if (first === "docs") {
     stopListening();
-    counterView("public");
-    return docPage(doc && DOC_SLUGS.includes(doc) ? doc : "overview", location.hash.split("/")[3] ?? "");
-  }
-  if (ADMIN_HOST && !location.hash.startsWith("#/admin")) {
-    location.replace("#/admin");
-    return;
+    return docPage(app, doc && DOC_SLUGS.includes(doc) ? doc : "overview", location.hash.split("/")[3] ?? "", { mcpUrl: MCP_URL, box: true });
   }
   const { data } = await sb.auth.getSession();
   if (seq !== routeSeq) return;
   const session = data.session;
   if (!session) {
     stopListening();
-    // From the plugin, the CLI or an agent, or "Sign in": straight to signing in; anyone else: the landing page.
-    const [, page] = location.hash.split("/");
-    // A self-hosted box has no landing page: its root is the app.
-    if (SELFHOST || ADMIN_HOST || mcpRequest || deviceSignIn || (page && page !== "")) {
-      if (counterView("private")) return;
-      return signInScreen();
-    }
-    counterView("landing");
-    return landingPage();
-  }
-  // Signed in: never the visit counter (someone else's script) next to the session. Reloading to drop it: nothing
-  // more here (requests started now would be cut off by the reload, and show as "Failed to fetch").
-  if (counterView("private")) return;
-  const ref = storedRef();
-  if (ref) {
-    // Once per browser: whatever the answer (bound, already referred, own code), it's done; except for an account
-    // that isn't brand new (a link binds only those): Billing's "Have a code?" starts with it, for any account
-    // that never paid.
-    const { data, error } = await sb.rpc("claim_referral", { p_code: ref });
-    if (!error && data !== "not_new") forgetRef();
-  }
-  const source = SELFHOST ? null : storedSource();
-  if (source) {
-    // Where this browser's visitor came from (kept with consent): recorded for a brand-new account, once.
-    const { error } = await sb.rpc("record_signup_source", { p_source: source.source, p_campaign: source.campaign });
-    if (!error) forgetSource();
+    return signInScreen();
   }
   document.title = "CoDesignFlo";
-  // The Terms and the Privacy policy agreed to (current version) before anything else. Can't tell (the service
-  // didn't answer): not asked now, rather than locking everyone out.
-  if (!SELFHOST && !ADMIN_HOST) {
-    const { data: consent } = await sb.rpc("my_consent");
-    if (seq !== routeSeq) return;
-    const now = (consent as { agreed: boolean }[] | null)?.[0];
-    if (now && !now.agreed) return consentScreen(session);
-  }
   if (mcpRequest) return approveAgent(session);
   if (deviceSignIn) return approveDevice(session);
   const [, page, id] = location.hash.split("/");
@@ -1431,38 +877,26 @@ async function route() {
     const q = new URLSearchParams(query);
     const days = [7, 30, 90].includes(Number(q.get("days"))) ? Number(q.get("days")) : 7;
     frame(session, ' / <a href="#/admin">Admin</a>', '<p class="muted">Loading…</p>');
-    const html = await adminPage(sb, ADMIN_VIEWS.includes(view) ? view : "problems", days, q.get("sig") ?? undefined, SELFHOST);
+    const html = await adminPage(sb, ADMIN_VIEWS.includes(view) ? view : "problems", days, q.get("sig") ?? undefined);
     frame(session, ' / <a href="#/admin">Admin</a>', html);
-    if (view === "billing") wireAdminBilling(sb, () => void route());
+    if (view === "admins") wireAdmins(sb, () => void route());
     return;
   }
-  if (page === "setup" && SELFHOST) {
+  if (page === "setup") {
     stopListening();
     return setupPage(session);
-  }
-  if (page?.startsWith("billing")) {
-    stopListening();
-    // No billing on a self-hosted box.
-    if (SELFHOST) return void location.replace("#/");
-    return billingPage(session);
   }
   if (page === "p" && id) return projectPage(session, decodeURIComponent(id), currentTab());
   stopListening();
   return projectsPage(session);
 }
 
-// /privacy, /terms…: real addresses (pages written out at build time, readable without JavaScript); the app shows
-// them as #/privacy.
+// /signin, /connect and /docs/<page> as real addresses: the app's pages, as #/signin…
 {
-  const path = location.pathname.replace(/^\/|\/$/g, "").replace(/\.html$/, "") as LegalPage;
-  if (!location.hash && (LEGAL_PAGES.includes(path) || (path as string) === "compare"))
-    window.history.replaceState(null, "", `/#/${path}${location.search}`);
-  // /signin and /connect (the addresses written-out pages link to): the app's pages.
-  if (!location.hash && (path === ("signin" as string) || path === ("connect" as string)))
-    window.history.replaceState(null, "", `/#/${path}${location.search}`);
-  // /docs/<page> (the address search engines know): the docs page, as #/docs/<page>.
-  const doc = /^docs(?:\/([a-z0-9-]+))?$/.exec(path)?.[1] ?? (path === ("docs" as string) ? "overview" : undefined);
-  if (!location.hash && doc) window.history.replaceState(null, "", `/#/docs/${doc}${location.search}`);
+  const path = location.pathname.replace(/^\/|\/$/g, "");
+  const doc = /^docs(?:\/([a-z0-9-]+))?$/.exec(path);
+  const to = path === "signin" || path === "connect" ? path : doc ? `docs/${doc[1] ?? "overview"}` : "";
+  if (!location.hash && to) window.history.replaceState(null, "", `/#/${to}${location.search}`);
 }
 window.addEventListener("hashchange", () => void route());
 // The agent tabs and copy buttons, wherever the connect card is drawn.
@@ -1493,11 +927,9 @@ sb.auth.onAuthStateChange((event) => {
   if (event === "PASSWORD_RECOVERY") setTimeout(() => newPasswordScreen(), 0);
   else if (event === "SIGNED_IN") setTimeout(() => void route(), 0);
 });
-// A self-hosted box: no visit counter (nothing to consent to), and not for search engines.
-if (SELFHOST) {
-  const robots = document.createElement("meta");
-  robots.name = "robots";
-  robots.content = "noindex, nofollow";
-  document.head.append(robots);
-} else initConsent();
+// A team's own server isn't for search engines.
+const robots = document.createElement("meta");
+robots.name = "robots";
+robots.content = "noindex, nofollow";
+document.head.append(robots);
 void route();

@@ -22,7 +22,7 @@ be online at the same time.
 
 - [How it works](#how-it-works)
 - [What you get](#what-you-get)
-- [Getting started](#getting-started) (hosted, or [on your own server](#on-your-own-server))
+- [Getting started](#getting-started) (on your own server)
 - [Working with your coding agent](#working-with-your-coding-agent)
 - [Stories for Live](#stories-for-live)
 - [Architecture](#architecture)
@@ -90,22 +90,50 @@ proposal closes and the designer is told.
 
 ## Getting started
 
-### Hosted, at codesignflo.com
+### 1. Run the server
 
-Nothing to run. Developers are always free; designers send their first 5 designs free, then pay per seat.
-
-**Designers.** [Download the CoDesignFlo plugin](https://codesignflo.com/plugin.zip), unzip it somewhere it can
-stay, and in the Figma desktop app choose *Plugins → Development → Import plugin from manifest…* with its
-`manifest.json`. Open your team's file, run it, sign in and choose *Start a project for this file*. To look around first, open an empty file and choose *Try a demo*:
-a sample app and a simulated developer, with a step-by-step guide. Invite your developer from *People*.
-
-**Developers.** Add CoDesignFlo's MCP server to your coding agent once. With Claude Code:
+CoDesignFlo runs on your team's own server, with Docker: a developer's laptop, an office computer or a small cloud
+server. It's free, with no seats or limits. Designers and developers on different computers work through it.
 
 ```sh
-claude mcp add --transport http --scope user codesignflo https://codesignflo.com/mcp
+git clone https://github.com/orkestralai/codesignflo.git && cd codesignflo/selfhost
+cp .env.example .env               # set PUBLIC_URL to the address your team will use
+node scripts/generate-keys.mjs     # secrets, keys and the setup code for the first account
+docker compose pull                # the ready-made server image, ghcr.io/orkestralai/codesignflo-server
+docker compose up -d
 ```
 
-Run `/mcp`, choose `codesignflo` and sign in. Other agents: [codesignflo.com → Connect your agent](https://codesignflo.com/#/connect).
+Open `PUBLIC_URL`, create the first account with the setup code (it becomes the admin) and open **Set up**: it has the
+Figma plugin made for your server, and the commands for developers.
+
+![The Set up page: the Figma plugin to download, the CLI and agent setup, and who can join](media/selfhost-setup.jpg)
+
+The full guide, from choosing where it runs to HTTPS, emails, backups and updates, is in
+[selfhost/GUIDE.md](selfhost/GUIDE.md).
+
+### 2. Designers
+
+Download the plugin from your server's **Set up** page, unzip it somewhere it can stay, and in the Figma desktop app
+choose *Plugins → Development → Import plugin from manifest…* with its `manifest.json`. Open your team's file, run it,
+sign in and choose *Start a project for this file*. To look around first, open an empty file and choose *Try a demo*:
+a sample app and a simulated developer, with a step-by-step guide. Invite your developer from *People*.
+
+### 3. Developers
+
+Point the CLI at your server and sign in, once per computer (`https://your-server` is your `PUBLIC_URL`):
+
+```sh
+npx @codesignflo/cli connect https://your-server
+npx @codesignflo/cli login
+```
+
+Then add the server's MCP to your coding agent. With Claude Code:
+
+```sh
+claude mcp add --transport http --scope user codesignflo https://your-server/mcp
+```
+
+Run `/mcp`, choose `codesignflo` and sign in. For other agents, your server's **Connect your agent** page has the steps.
 Then, in your app's folder, ask your agent:
 
 > Connect this app to CoDesignFlo
@@ -113,33 +141,13 @@ Then, in your app's folder, ask your agent:
 It identifies the repository, asks which branch should update Live, writes `.codesignflo/config.json` (commit it)
 and offers to invite your designer.
 
-**Requirements:**
+### Requirements
 
 - A React app in a git repository, with Storybook and stories for its components (and `Pages/…` stories for pages)
 - Node.js 22 or newer on the developer's machine
 - The Figma desktop app for designers (any Figma plan, including the free one)
+- Docker, on the machine that runs the server
 - Optional: a DTCG design-tokens file, so Live binds colours and sizes to your tokens
-
-### On your own server
-
-Run the whole thing for your team with Docker, on a developer's laptop, an office computer or a small cloud server:
-no billing, no limits, email sign-in. Designers and developers on different computers work through it the same way.
-
-```sh
-cd selfhost
-cp .env.example .env               # set PUBLIC_URL to the address your team will use
-node scripts/generate-keys.mjs     # secrets, keys and the setup code for the first account
-docker compose pull                # the ready-made server image, ghcr.io/orkestralai/codesignflo-server
-docker compose up -d
-```
-
-Open `PUBLIC_URL`, create the first account with the setup code (it becomes the admin) and open **Set up**: each
-designer downloads the Figma plugin made for your server, and each developer connects the CLI and their agent to it.
-
-![The Set up page on a self-hosted server: the Figma plugin to download, the CLI and agent setup, and who can join](media/selfhost-setup.jpg)
-
-The full guide, from choosing where it runs to HTTPS, emails, backups and updates, is in
-[selfhost/GUIDE.md](selfhost/GUIDE.md).
 
 ## Working with your coding agent
 
@@ -185,8 +193,8 @@ export const Dashboard = {
 ## Architecture
 
 ```
- Developer's machine                    CoDesignFlo service                   Designer's Figma
- ───────────────────                    ───────────────────                   ────────────────
+ Developer's machine                    Your CoDesignFlo server               Designer's Figma
+ ───────────────────                    ───────────────────────               ────────────────
  coding agent ──MCP──────────────────▶  MCP server + API      ◀──────────────  Figma plugin
  CLI (npx @codesignflo/cli)             Postgres (Supabase)                    (Live, Proposals,
    Storybook → headless Chromium        Auth, Storage, Realtime                 the panel)
@@ -248,4 +256,4 @@ License (FSL-1.1-ALv2): free for your own use, including running it for your tea
 a competing service. Each release becomes Apache 2.0 two years after it's published. Details in
 [LICENSE.md](LICENSE.md); third-party code and fonts in [THIRD_PARTY.md](THIRD_PARTY.md).
 
-Made by [OrkestralAI](https://orkestralai.com). The hosted service is at [codesignflo.com](https://codesignflo.com).
+Made by [OrkestralAI](https://orkestralai.com). Website and docs: [codesignflo.com](https://codesignflo.com).

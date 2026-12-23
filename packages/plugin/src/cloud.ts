@@ -1,4 +1,4 @@
-// The panel's connection to the CoDesignFlo service (cloud mode). Runs in the UI iframe (it has fetch).
+// The panel's connection to the team's CoDesignFlo server. Runs in the UI iframe (it has fetch).
 // Sign-in is a device code: the panel shows a code, the browser page approves it, the panel receives the
 // session — no password is ever typed in Figma. The session (a refresh token) is kept in the plugin's
 // clientStorage; the designer's actions are sent to the shared history as they happen.
@@ -12,8 +12,8 @@ declare const __VERSION__: string;
 /** This plugin's version (the service compares it with the oldest it lets apply Live updates). */
 const PLUGIN_VERSION = typeof __VERSION__ === "string" ? __VERSION__ : "0.0.0";
 
-/** mode "selfhost": a team's own CoDesignFlo box (no billing: its service reports every seat as paid). */
-export type Service = { url: string; anon: string; web: string; mode?: "cloud" | "selfhost" };
+/** The team's own CoDesignFlo server (the plugin is made for one: `codesignflo plugin build`, or its Set up page). */
+export type Service = { url: string; anon: string; web: string; mode?: "selfhost" };
 /** Someone in the project, or invited to it (with how their invitation email went). */
 export type Person = {
   email: string | null;
@@ -248,7 +248,6 @@ export class Cloud {
     this.listen();
     this.role = this.project ? await this.rpc<string | null>("my_role", { p_project: this.project.id }, true).catch(() => null) : null;
     if (this.project) {
-      await this.refreshBilling();
       await this.flush();
       await this.refreshChecks();
     }
@@ -614,7 +613,6 @@ export class Cloud {
    */
   private async flush() {
     if (!this.project || (!this.queue.length && !this.proposals.length) || !(await this.ready())) return;
-    let refused = "";
     const post = async (path: string, prefer: string, rows: unknown[]) => {
       try {
         const r = await fetch(`${this.service.url}/rest/v1/${path}`, {
@@ -622,7 +620,6 @@ export class Cloud {
           headers: { ...this.headers(), prefer },
           body: JSON.stringify(rows),
         });
-        if (!r.ok) refused = ((await r.json().catch(() => ({}))) as { message?: string }).message ?? "";
         return r.ok;
       } catch {
         return false;
@@ -640,59 +637,10 @@ export class Cloud {
       const { id, at, by, component, kind, ...body } = e;
       return { project_id: this.project!.id, id, at, by, component, kind, body };
     });
-    if (await post("events?on_conflict=project_id,id", "resolution=ignore-duplicates", rows)) {
-      // A send to dev used one of my free sends: the count shown follows.
-      if (events.some((e) => e.kind === "ready" || e.kind === "designed_new")) void this.refreshBilling().then(() => this.changed());
-      return;
-    }
-    // No designer seat (my free sends are used): what sends a design waits until I have one; the rest goes now.
-    if (/read-only/.test(refused)) {
-      this.billing = { state: "unpaid", message: refused };
-      this.changed();
-      const held = (e: { kind: string }) => e.kind === "ready" || e.kind === "designed_new";
-      const rest = rows.filter((r) => !held(r));
-      this.queue.unshift(...events.filter(held));
-      if (rest.length && !(await post("events?on_conflict=project_id,id", "resolution=ignore-duplicates", rest)))
-        this.queue.push(...events.filter((e) => !held(e)));
-      return;
-    }
+    if (await post("events?on_conflict=project_id,id", "resolution=ignore-duplicates", rows)) return;
     this.queue.unshift(...events);
   }
 
   /** My role in the project (designer, developer or admin); null before the project is known or on an older service. */
   role: string | null = null;
-
-  /**
-   * My designer seat: whitelisted, active, trial (free sends to dev left) or unpaid (free sends used: designs I
-   * send wait until I have a seat).
-   */
-  billing: { state: string; message?: string; sendsLeft?: number; owner?: string } | null = null;
-  async refreshBilling() {
-    if (!this.project) return;
-    const was = this.billing?.state;
-    const sends = (await this.rpc<{ state: string; used: number; free: number }[]>("my_sends", {}, true).catch(() => null))?.[0];
-    if (sends) this.billing = { state: sends.state, sendsLeft: Math.max(0, sends.free - sends.used) };
-    else {
-      // A service from before free sends: its project_billing (nothing to say on one from before billing).
-      const rows = await this.rpc<{ state: string; owner_email: string }[]>("project_billing", { p_project: this.project.id }, true).catch(
-        () => [],
-      );
-      const b = rows[0];
-      this.billing = b ? { state: b.state, owner: b.owner_email } : null;
-    }
-    // A seat arrived: the designs held meanwhile go now.
-    if (was === "unpaid" && this.billing?.state !== "unpaid") await this.flush();
-    await this.refreshReferral();
-  }
-
-  /**
-   * This person's referral link and how it's doing (the website's Billing shows the same): designers invite other
-   * designers from the panel, where they spend their time. None on a self-hosted box (no billing there).
-   */
-  referral: { code: string; joined: number; earned: number } | null = null;
-  async refreshReferral() {
-    if (this.service.mode === "selfhost") return;
-    const r = (await this.rpc<{ code: string | null; joined: number; earned: number }[]>("my_referrals", {}, true).catch(() => null))?.[0];
-    if (r?.code) this.referral = { code: r.code, joined: r.joined ?? 0, earned: r.earned ?? 0 };
-  }
 }

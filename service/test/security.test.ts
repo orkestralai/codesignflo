@@ -138,7 +138,7 @@ run("security", { timeout: 60_000 }, () => {
     expect(await members()).toBe(0);
   });
 
-  it("proposals keep their project and claim; a design without a seat waits", async () => {
+  it("proposals keep their project and claim; nobody is ever out of sends", async () => {
     const dana = await person("sec-prop");
     const other = await person("sec-prop-other");
     const p = (await dana.db.rpc("create_project", { p_name: "Props", p_root_commit: null })).data as string;
@@ -153,11 +153,11 @@ run("security", { timeout: 60_000 }, () => {
     expect((await dana.db.from("proposals").update({ project_id: theirs }).eq("project_id", p).eq("claim_id", "c1")).error).not.toBeNull();
     expect((await at(p)).data).toEqual([{ claim_id: "c1" }]);
     expect((await at(q)).data).toEqual([]);
-    // Free sends used: a new design, or a changed one, waits like the send itself (the plugin keeps both).
+    // However many designs someone sent, the next one goes through.
     expect((await dana.db.from("events").insert([1, 2, 3, 4, 5].map(() => event(p, "ready")))).error).toBeNull();
-    expect((await dana.db.from("proposals").update({ payload: { note: "rewritten" } }).eq("project_id", p).eq("claim_id", "c1")).error?.message).toMatch(/read-only for you/);
-    expect((await dana.db.from("proposals").insert({ ...row, claim_id: "c3" })).error?.message).toMatch(/read-only for you/);
-    expect((await ops().from("proposals").select("payload").eq("project_id", p).eq("claim_id", "c1").single()).data).toEqual({ payload: { note: "design" } });
+    expect((await dana.db.from("proposals").update({ payload: { note: "rewritten" } }).eq("project_id", p).eq("claim_id", "c1")).error).toBeNull();
+    expect((await dana.db.from("proposals").insert({ ...row, claim_id: "c3" })).error).toBeNull();
+    expect((await ops().from("proposals").select("payload").eq("project_id", p).eq("claim_id", "c1").single()).data).toEqual({ payload: { note: "rewritten" } });
   });
 
   it("an event shows its real author's name; unknown kinds are dropped", async () => {

@@ -1,5 +1,4 @@
-// The deployment's entry (Vercel, Node runtime): the same handler as the local server, configured from the
-// environment. Mounted at each of the MCP's paths (see scripts/vercel-build.mjs).
+// The MCP's request handler, configured from the environment: server/index.ts mounts it (paths: server/routes.mjs).
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { configFromEnv, handle, type ServerConfig } from "./server.ts";
 
@@ -15,6 +14,6 @@ export default async function (req: IncomingMessage, res: ServerResponse) {
     if (!res.headersSent)
       res
         .writeHead(500, { "content-type": "application/json", "x-content-type-options": "nosniff" })
-        .end(JSON.stringify({ error: "server_error", message: "something went wrong on our side — try again in a moment" }));
+        .end(JSON.stringify({ error: "server_error", message: "something went wrong on the server — try again in a moment" }));
   }
 }

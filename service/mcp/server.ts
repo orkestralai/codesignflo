@@ -1,5 +1,5 @@
-// The hosted CoDesignFlo MCP: `claude mcp add --transport http codesignflo <base>/mcp`. Streamable HTTP,
-// stateless (each request stands alone, so it runs as a serverless function too), behind OAuth sign-in.
+// The CoDesignFlo server's MCP: `claude mcp add --transport http codesignflo <base>/mcp`. Streamable HTTP,
+// stateless (each request stands alone), behind OAuth sign-in.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -7,11 +7,9 @@ import { createClient } from "@supabase/supabase-js";
 import cliPackage from "../../packages/cli/package.json" with { type: "json" };
 import pluginPackage from "../../packages/plugin/package.json" with { type: "json" };
 import { pluginUpdateEmails } from "./pluginnews.ts";
-import { type BillingConfig, checkout, confirm, portal, refresh, syncSeats, webhook } from "./billing.ts";
 import { alexTick } from "./alex.ts";
 import { quitDemo, startDemo } from "./demo.ts";
-import { canEmail, drain, type NotifyConfig, sendMail } from "./notify.ts";
-import { referralTick } from "./referrals.ts";
+import { canEmail, drain, type NotifyConfig } from "./notify.ts";
 import {
   admin,
   authorizationServer,
@@ -33,39 +31,12 @@ export type ServerConfig = Config & {
   cliEnv: Record<string, string>;
   /** Shared with the database (app_config.notify_secret) and any cron: who may trigger sending notifications. */
   notifySecret?: string;
-  /** Vercel Cron's secret (sent as a bearer token), the other way to trigger sending. */
+  /** A cron's secret (sent as a bearer token), the other way to trigger sending. */
   cronSecret?: string;
   notify?: Omit<NotifyConfig, "web">;
-  /** Stripe (payments); without a secret key, billing is off. */
-  billing?: BillingConfig;
-  /**
-   * A self-hosted box (CODESIGNFLO_MODE=selfhost): no billing (its endpoints answer 404, Stripe and referrals
-   * never run), and emails only when SMTP is set up.
-   */
-  selfhost?: boolean;
-  /**
-   * Answer at whichever of the deployment's addresses a request came to (Vercel: codesignflo.com and the
-   * vercel.app address reach the same deployment). MCP clients check that the sign-in metadata names the
-   * address they connected to, so one fixed base breaks every client on the other address.
-   */
-  baseFromRequest?: boolean;
 };
 
-/** A request's own https origin (Vercel passes the address the client used), or null when it isn't a plain host. */
-export function requestBase(req: IncomingMessage): string | null {
-  const raw = req.headers["x-forwarded-host"] ?? req.headers.host;
-  const host = (Array.isArray(raw) ? raw[0] : raw)?.split(",")[0]?.trim().toLowerCase();
-  return host && /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(host) ? `https://${host}` : null;
-}
-
-/** What a billing address answers on a self-hosted box. */
-const NO_BILLING = { error: "not_available", message: "billing is not available in self-hosted mode" };
-
 export async function handle(cfg: ServerConfig, req: IncomingMessage, res: ServerResponse) {
-  if (cfg.baseFromRequest) {
-    const base = requestBase(req);
-    if (base && base !== cfg.base) cfg = { ...cfg, base };
-  }
   const url = new URL(req.url ?? "/", cfg.base);
   const path = url.pathname.replace(/\/$/, "") || "/";
   res.setHeader("access-control-allow-origin", "*");
@@ -90,9 +61,6 @@ export async function handle(cfg: ServerConfig, req: IncomingMessage, res: Serve
   if (path === "/install-code" && req.method === "POST") return redeemInstallCode(cfg, JSON.parse((await readBody(req)) || "{}"), res);
   if (path === "/ticket" && req.method === "POST") return redeemTicket(cfg, JSON.parse((await readBody(req)) || "{}"), res);
   if (path === "/api/notify" && (req.method === "POST" || req.method === "GET")) return sendNotifications(cfg, req, res);
-  if (cfg.selfhost && (path === "/api/stripe/webhook" || path.startsWith("/api/billing/"))) return reply(res, 404, NO_BILLING);
-  if (path === "/api/stripe/webhook" && req.method === "POST")
-    return webhook(billingOf(cfg), admin(cfg), await readBody(req), String(req.headers["stripe-signature"] ?? ""), res);
   // The plugin's "Try a demo" and "Quit demo", signed in: its access token.
   if ((path === "/api/demo/start" || path === "/api/demo/quit" || path === "/api/demo/tick") && req.method === "POST") {
     const bearer = /^Bearer (.+)$/i.exec(req.headers.authorization ?? "")?.[1];
@@ -109,38 +77,6 @@ export async function handle(cfg: ServerConfig, req: IncomingMessage, res: Serve
     } catch (e) {
       console.error(`demo ${what}:`, e);
       return reply(res, 500, { error: `couldn't ${what === "quit" ? "quit" : "run"} the demo — try again in a moment` });
-    }
-  }
-  if ((path === "/api/billing/checkout" || path === "/api/billing/portal") && req.method === "POST") {
-    // The web app, signed in: its Supabase access token.
-    const bearer = /^Bearer (.+)$/i.exec(req.headers.authorization ?? "")?.[1];
-    const { data } = bearer ? await admin(cfg).auth.getUser(bearer) : { data: { user: null } };
-    if (!data.user) return reply(res, 401, { error: "sign in first" });
-    return path.endsWith("checkout")
-      ? checkout(cfg.billing ?? {}, admin(cfg), data.user, cfg.web, res)
-      : portal(cfg.billing ?? {}, admin(cfg), data.user.id, cfg.web, res);
-  }
-  if (path === "/api/billing/refresh" && req.method === "POST") {
-    const bearer = /^Bearer (.+)$/i.exec(req.headers.authorization ?? "")?.[1];
-    const { data } = bearer ? await admin(cfg).auth.getUser(bearer) : { data: { user: null } };
-    if (!data.user) return reply(res, 401, { error: "sign in first" });
-    try {
-      return await refresh(billingOf(cfg), admin(cfg), data.user.id, res);
-    } catch (e) {
-      console.error("billing refresh:", e);
-      return reply(res, 502, { error: "couldn't check your subscription — try again in a moment" });
-    }
-  }
-  if (path === "/api/billing/confirm" && req.method === "POST") {
-    const bearer = /^Bearer (.+)$/i.exec(req.headers.authorization ?? "")?.[1];
-    const { data } = bearer ? await admin(cfg).auth.getUser(bearer) : { data: { user: null } };
-    if (!data.user) return reply(res, 401, { error: "sign in first" });
-    const body = JSON.parse((await readBody(req)) || "{}") as { session?: string };
-    try {
-      return await confirm(billingOf(cfg), admin(cfg), data.user.id, String(body.session ?? ""), res);
-    } catch (e) {
-      console.error("billing confirm:", e);
-      return reply(res, 502, { error: "couldn't confirm your payment yet — try again in a moment" });
     }
   }
 
@@ -162,8 +98,7 @@ export async function handle(cfg: ServerConfig, req: IncomingMessage, res: Serve
       cliEnv: cfg.cliEnv,
       email: data.user.email ?? null,
       web: cfg.web,
-      // Only a self-hosted box says it has no emails (the cloud's answers stay as they are).
-      emails: cfg.selfhost ? canEmail({ web: cfg.web, ...cfg.notify }) : undefined,
+      emails: canEmail({ web: cfg.web, ...cfg.notify }),
       installCode: (email) => makeInstallCode(cfg, data.user.id, email),
     });
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
@@ -303,7 +238,6 @@ async function pluginMinimum(cfg: ServerConfig): Promise<string> {
 }
 
 let lastPersonDrain = 0;
-let lastReferralTick = 0;
 /**
  * Sends waiting notifications. Called by the database (pg_net, with the shared secret) or a cron (its secret)
  * — and by a signed-in person right after inviting someone, so the invitation leaves at once even where the
@@ -318,23 +252,14 @@ async function sendNotifications(cfg: ServerConfig, req: IncomingMessage, res: S
     if (Date.now() - lastPersonDrain < 3000) return reply(res, 202, { queued: true });
     lastPersonDrain = Date.now();
   }
-  const notify = { web: cfg.web, mcp: `${cfg.base}/mcp`, ...cfg.notify, selfhost: cfg.selfhost };
+  const notify = { web: cfg.web, mcp: `${cfg.base}/mcp`, ...cfg.notify };
   const r = await drain(admin(cfg), notify);
   // A new plugin: designers whose plugin is behind hear about it (the daily cron, once per version each).
   if (sameSecret(given, cfg.cronSecret))
     await pluginUpdateEmails(admin(cfg), notify, pluginPackage.version, pluginDownload(cfg), await pluginMinimum(cfg)).catch((e) =>
       console.error("plugin emails:", e),
     );
-  // A self-hosted box has no billing: no seats to sync with Stripe, no referrals.
-  if (cfg.selfhost) return reply(res, 200, { ...r, seats: 0 });
-  // Designers joined or left (the database pings this too): the seats billed follow.
-  const seats = secret ? await syncSeats(cfg.billing ?? {}, admin(cfg)).catch(() => ({ updated: 0 })) : { updated: 0 };
-  // Referrals (missed webhooks, banked months, expiry): on the daily cron, and at most every 10 minutes otherwise.
-  if (secret && (sameSecret(given, cfg.cronSecret) || Date.now() - lastReferralTick > 10 * 60_000)) {
-    lastReferralTick = Date.now();
-    await referralTick(billingOf(cfg), admin(cfg)).catch((e) => console.error("referrals:", e));
-  }
-  return reply(res, 200, { ...r, seats: seats.updated });
+  return reply(res, 200, r);
 }
 
 /**
@@ -379,15 +304,11 @@ export function configFromEnv(env = process.env): ServerConfig {
     if (!v) throw new Error(`${k} is not set`);
     return v;
   };
-  // One deployment serves the web app and the MCP (Vercel: its production address unless PUBLIC_URL says).
-  const vercel = env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : undefined;
-  const base = (env.MCP_PUBLIC_URL ?? env.PUBLIC_URL ?? vercel ?? need("PUBLIC_URL")).replace(/\/$/, "");
-  const selfhost = env.CODESIGNFLO_MODE === "selfhost";
+  // One server for the web app and the MCP.
+  const base = (env.MCP_PUBLIC_URL ?? need("PUBLIC_URL")).replace(/\/$/, "");
   const smtp = smtpFromEnv(env);
   return {
     base,
-    // On Vercel, every address of the deployment answers as itself (PUBLIC_URL stays the default and the web app's).
-    baseFromRequest: !env.MCP_PUBLIC_URL && !!env.VERCEL,
     web: (env.CODESIGNFLO_WEB_URL ?? env.PUBLIC_URL ?? base).replace(/\/$/, ""),
     supabaseUrl: need("SUPABASE_URL"),
     anonKey: need("SUPABASE_ANON_KEY"),
@@ -401,26 +322,12 @@ export function configFromEnv(env = process.env): ServerConfig {
     notify: {
       smtp,
       resendKey: env.RESEND_API_KEY,
-      // A self-hosted box with SMTP but no sender set: its SMTP account sends.
-      from: env.NOTIFY_FROM ?? env.EMAIL_FROM ?? (selfhost && smtp?.user?.includes("@") ? `CoDesignFlo <${smtp.user}>` : undefined),
-      // CoDesignFlo's web app and a self-hosted box both serve the plugin at /plugin.zip.
+      // SMTP but no sender set: its SMTP account sends.
+      from: env.NOTIFY_FROM ?? env.EMAIL_FROM ?? (smtp?.user?.includes("@") ? `CoDesignFlo <${smtp.user}>` : undefined),
+      // The server serves its own plugin at /plugin.zip.
       pluginUrl: env.PLUGIN_INSTALL_URL ?? `${(env.CODESIGNFLO_WEB_URL ?? env.PUBLIC_URL ?? base).replace(/\/$/, "")}/plugin.zip`,
     },
-    // Never Stripe on a self-hosted box, whatever its environment holds.
-    billing: selfhost
-      ? {}
-      : { secretKey: clean(env.STRIPE_SECRET_KEY), webhookSecret: clean(env.STRIPE_WEBHOOK_SECRET), priceLookup: clean(env.STRIPE_PRICE_LOOKUP) },
-    ...(selfhost ? { selfhost: true } : {}),
   };
-}
-
-/** A pasted secret as meant: no spaces, line breaks or quotes around it (a stray newline failed every webhook). */
-const clean = (v?: string) => v?.trim().replace(/^["']|["']$/g, "").trim() || undefined;
-
-/** Billing, with the service's email for the payment confirmation (when emails are set up). */
-function billingOf(cfg: ServerConfig): BillingConfig {
-  const n: NotifyConfig = { web: cfg.web, ...cfg.notify };
-  return { ...cfg.billing, web: cfg.web, ...(canEmail(n) ? { mail: (m: { to: string[]; subject: string; text: string; html?: string }) => sendMail(n, m) } : {}) };
 }
 
 /** SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASS (e.g. smtp.gmail.com, 465, true, an app password). */

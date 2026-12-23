@@ -12,7 +12,6 @@
     "test": "vitest run",
     "lint": "biome check packages service/mcp service/test",
     "format": "biome format --write packages",
-    "plugin:pack": "pnpm --filter @codesignflo/plugin pack:zip && pnpm --filter @codesignflo/plugin build",
     "codesignflo": "pnpm --dir examples/demo-app codesignflo"
   },
   "devDependencies": {

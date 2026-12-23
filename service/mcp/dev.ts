@@ -1,4 +1,4 @@
-// Local development: the hosted MCP on http://localhost:3318/mcp against the local Supabase stack. The
+// Local development: the MCP on http://localhost:3318/mcp against the local Supabase stack. The
 // commands it hands out run this checkout's CLI with the local service's address.
 import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -18,8 +18,6 @@ listen(
     serviceKey: get("SERVICE_ROLE_KEY"),
     cli: `${process.execPath} ${cliMain}`,
     cliEnv: { CODESIGNFLO_SERVICE_URL: url, CODESIGNFLO_SERVICE_ANON: get("ANON_KEY"), CODESIGNFLO_SERVICE_WEB: "http://localhost:3317" },
-    // CODESIGNFLO_MODE=selfhost: try the self-hosted box's behaviour (the database's own mode is app_config 'mode').
-    ...(process.env.CODESIGNFLO_MODE === "selfhost" ? { selfhost: true } : {}),
   },
   port,
 );

@@ -1,10 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { hook } from "./commands/hook.js";
 import { contains, tipOf } from "./git.js";
-import { isBranchName, isTrustedServiceUrl, printable, projectId, proposalFolder, TRUSTED_ORIGINS } from "./safe.js";
+import { isBranchName, isTrustedServiceUrl, printable, projectId, proposalFolder } from "./safe.js";
 
 describe("branch names from the service", () => {
   const good = ["main", "dev", "feature/new-badge", "release-1.2", "user/dana/x", "a@b"];
@@ -76,38 +75,28 @@ describe("names that become paths", () => {
 });
 
 describe("the service's addresses", () => {
-  it("CoDesignFlo's own and localhost only", () => {
-    for (const u of [
-      "https://codesignflo.com",
-      "https://codesignflo.vercel.app/",
-      "https://codesignflo-dev.vercel.app",
-      "http://localhost:3317",
-      "http://127.0.0.1:55321",
-    ])
-      expect(isTrustedServiceUrl(u, {}), u).toBe(true);
+  it("the connected server and localhost only (codesignflo.com hosts nothing: not trusted)", () => {
+    const saved = ["https://box.example.com"];
+    for (const u of ["https://box.example.com", "https://box.example.com/mcp", "http://localhost:3317", "http://127.0.0.1:55321"])
+      expect(isTrustedServiceUrl(u, {}, saved), u).toBe(true);
     for (const u of [
       "https://evil.example",
-      "http://codesignflo.com",
-      "https://codesignflo.com.evil.example",
-      "https://user:pw@codesignflo.com",
+      "https://codesignflo.com",
+      "https://codesignflo.vercel.app",
+      "http://box.example.com",
+      "https://box.example.com.evil.example",
+      "https://user:pw@box.example.com",
       "file:///etc/passwd",
       "nonsense",
     ])
-      expect(isTrustedServiceUrl(u, {}), u).toBe(false);
+      expect(isTrustedServiceUrl(u, {}, saved), u).toBe(false);
     expect(isTrustedServiceUrl("https://cdf.example.org", { CODESIGNFLO_TRUSTED_ORIGINS: "https://cdf.example.org" })).toBe(true);
-  });
-  it("lists the service's hosts in service/prod.json and service/staging.json", () => {
-    for (const f of ["prod.json", "staging.json"]) {
-      const c = JSON.parse(readFileSync(new URL(`../../../service/${f}`, import.meta.url), "utf8")) as { url: string; web: string };
-      expect(TRUSTED_ORIGINS).toContain(new URL(c.url).origin);
-      expect(TRUSTED_ORIGINS).toContain(new URL(c.web).origin);
-    }
   });
   it("hook install --from an unknown host is refused before the code is sent", async () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
     try {
-      await expect(hook(["install", "--code", "abc", "--from", "https://evil.example"])).rejects.toThrow(/not a CoDesignFlo address/);
+      await expect(hook(["install", "--code", "abc", "--from", "https://evil.example"])).rejects.toThrow(/not the CoDesignFlo server/);
       expect(fetch).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();

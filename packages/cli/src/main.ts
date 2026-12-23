@@ -23,7 +23,7 @@ import { flushTelemetry, recordCrash } from "./telemetry.js";
 const commands: Record<string, { summary: string; run: (args: string[]) => Promise<number> | number }> = {
   init: {
     summary:
-      "set up the open Figma file for this project (run in your app's folder) [--cloud: connect to the service; --project <id> | --new] [--skills]",
+      "set up the open Figma file for this project (run in your app's folder) [--cloud: connect to your server; --project <id> | --new] [--skills]",
     run: (a) => init(a),
   },
   sync: {
@@ -38,12 +38,12 @@ const commands: Record<string, { summary: string; run: (args: string[]) => Promi
   },
   connect: {
     summary:
-      "use a self-hosted CoDesignFlo: connect <box URL> (checks its config.json, trusts it from now on; then: login) | --cloud (back to the cloud) | no argument: which one is in use",
+      "use your team's CoDesignFlo server: connect <server URL> (checks its config.json, trusts it from now on; then: login) | no argument: which one is in use",
     run: (a) => connect(a),
   },
   plugin: {
     summary:
-      "the Figma plugin for a self-hosted CoDesignFlo, ready to import: plugin build --server <box URL> [--out <dir>] (a folder and a zip)",
+      "the Figma plugin for your CoDesignFlo server, ready to import: plugin build --server <server URL> [--out <dir>] (a folder and a zip)",
     run: (a) => plugin(a),
   },
   status: {

@@ -65,22 +65,7 @@ export const printable = (s: unknown, max = 120): string => {
   return t.length > max ? `${t.slice(0, max)}…` : t;
 };
 
-// ---- the service's addresses: a one-time code or ticket is only exchanged with CoDesignFlo itself ----
-
-/**
- * Where the CoDesignFlo service runs. The web app and the hosted MCP (prod: codesignflo.com,
- * codesignflo.vercel.app; dev: codesignflo-dev.vercel.app) and their Supabase projects (service/prod.json,
- * service/staging.json — a test checks they are listed). Plus this machine, for local development.
- */
-export const TRUSTED_ORIGINS = [
-  "https://codesignflo.com",
-  "https://www.codesignflo.com",
-  "https://mcp.codesignflo.com",
-  "https://codesignflo.vercel.app",
-  "https://codesignflo-dev.vercel.app",
-  "https://vgyurviruwhuaqakoxfx.supabase.co",
-  "https://ewesoiejxkhxkykatewq.supabase.co",
-];
+// ---- the service's addresses: a one-time code or ticket is only exchanged with the team's own server ----
 
 /**
  * The self-hosted box this person connected to: `codesignflo connect <box>` writes ~/.codesignflo/trusted-origins.json
@@ -111,8 +96,8 @@ export function savedTrustedOrigins(file = trustedOriginsFile()): string[] {
 }
 
 /**
- * Is this URL CoDesignFlo's service (or this machine)? Self-hosting adds origins: the box `codesignflo connect`
- * was run for (savedTrustedOrigins), and CODESIGNFLO_TRUSTED_ORIGINS.
+ * Is this URL the team's CoDesignFlo server (or this machine)? No address is trusted by itself: only the server
+ * `codesignflo connect` was run for (savedTrustedOrigins), and CODESIGNFLO_TRUSTED_ORIGINS.
  */
 export function isTrustedServiceUrl(url: unknown, env: NodeJS.ProcessEnv = process.env, saved: string[] = savedTrustedOrigins()): boolean {
   if (typeof url !== "string") return false;
@@ -128,13 +113,13 @@ export function isTrustedServiceUrl(url: unknown, env: NodeJS.ProcessEnv = proce
     .split(",")
     .map((s) => s.trim().replace(/\/$/, ""))
     .filter(Boolean);
-  return [...TRUSTED_ORIGINS, ...extra, ...saved].includes(u.origin);
+  return [...extra, ...saved].includes(u.origin);
 }
 
 export function trustedServiceUrl(url: unknown, what: string, env: NodeJS.ProcessEnv = process.env): string {
   if (!isTrustedServiceUrl(url, env))
     throw new Error(
-      `${what} ${JSON.stringify(printable(url, 100))} is not a CoDesignFlo address (${TRUSTED_ORIGINS[0]}, or localhost for development) — refusing to send a sign-in code there. Self-hosting: run codesignflo connect <your box's URL> (or add its origin to CODESIGNFLO_TRUSTED_ORIGINS).`,
+      `${what} ${JSON.stringify(printable(url, 100))} is not the CoDesignFlo server this machine is connected to — refusing to send a sign-in code there. If it's your team's server, run codesignflo connect <its address> first (or add its origin to CODESIGNFLO_TRUSTED_ORIGINS).`,
     );
   return url as string;
 }

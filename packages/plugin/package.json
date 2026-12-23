@@ -5,8 +5,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "watch": "node scripts/build.mjs --watch",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "pack:zip": "node scripts/build.mjs --release && node scripts/pack.mjs"
+    "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@codesignflo/core": "workspace:*",
@@ -16,5 +15,5 @@
     "@figma/plugin-typings": "^1.140.0",
     "esbuild": "^0.25.0"
   },
-  "version": "0.5.10"
+  "version": "0.5.11"
 }

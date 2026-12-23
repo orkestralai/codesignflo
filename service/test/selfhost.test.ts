@@ -59,7 +59,7 @@ run("self-hosted mode", { timeout: 60_000 }, () => {
   let project: string;
 
   beforeAll(async () => {
-    // Made in cloud mode (sign-up is open there), before the box's mode is set.
+    // Made while sign-up is open (a development database), before the server's mode is set.
     await setMode(false);
     lead = await person("sh-lead");
     designer = await person("sh-designer");
@@ -75,8 +75,6 @@ run("self-hosted mode", { timeout: 60_000 }, () => {
           SUPABASE_ANON_KEY: env.anon,
           SUPABASE_SERVICE_ROLE_KEY: env.service,
           NOTIFY_SECRET: SECRET,
-          // Present in the environment, never used on a box.
-          STRIPE_SECRET_KEY: "sk_test_never",
         }),
         cli: "codesignflo",
       },
@@ -88,19 +86,18 @@ run("self-hosted mode", { timeout: 60_000 }, () => {
     await setMode(false);
   });
 
-  it("configuration: the mode from the environment, no Stripe; the cloud's unchanged", () => {
-    const box = configFromEnv({ CODESIGNFLO_MODE: "selfhost", PUBLIC_URL: BASE, SUPABASE_URL: "x", SUPABASE_ANON_KEY: "x", SUPABASE_SERVICE_ROLE_KEY: "x", STRIPE_SECRET_KEY: "sk", SMTP_HOST: "smtp.example.test", SMTP_USER: "box@example.test" });
-    expect(box.selfhost).toBe(true);
-    expect(box.billing).toEqual({});
+  it("configuration from the environment: the SMTP account sends unless NOTIFY_FROM says otherwise", () => {
+    const need = { PUBLIC_URL: `${BASE}/`, SUPABASE_URL: "x", SUPABASE_ANON_KEY: "x", SUPABASE_SERVICE_ROLE_KEY: "x" };
+    const box = configFromEnv({ ...need, SMTP_HOST: "smtp.example.test", SMTP_USER: "box@example.test" });
+    expect(box.base).toBe(BASE);
     expect(box.notify?.from).toBe("CoDesignFlo <box@example.test>");
-    const cloud = configFromEnv({ PUBLIC_URL: BASE, SUPABASE_URL: "x", SUPABASE_ANON_KEY: "x", SUPABASE_SERVICE_ROLE_KEY: "x", STRIPE_SECRET_KEY: "sk" });
-    expect("selfhost" in cloud).toBe(false);
-    expect(cloud.billing?.secretKey).toBe("sk");
-    expect(cloud.notify?.from).toBeUndefined();
+    expect(box.notify?.pluginUrl).toBe(`${BASE}/plugin.zip`);
+    expect(configFromEnv(need).notify?.from).toBeUndefined();
+    expect(() => configFromEnv({ ...need, PUBLIC_URL: undefined })).toThrow(/PUBLIC_URL is not set/);
   });
 
-  it("billing off: a designer whose free sends are used still sends, and everyone is active", async () => {
-    // Their 5 free sends used (the ledger the cloud counts from).
+  it("no limits: a designer sends as many designs as they like, whatever the database's mode", async () => {
+    // Many sends already (older versions counted them, and stopped at 5).
     await ops()
       .from("send_ledger")
       .insert(Array.from({ length: 5 }, (_, i) => ({ project_id: project, event_id: `used_${stamp}_${i}`, user_id: designer.id, kind: "ready" })));
@@ -113,11 +110,10 @@ run("self-hosted mode", { timeout: 60_000 }, () => {
     // A design (proposal) is never held either.
     const claim = `claim_${stamp}`;
     expect((await designer.db.from("proposals").insert({ project_id: project, claim_id: claim, component: "components.x", payload: { a: 1 } })).error).toBeNull();
-    // Back in the cloud, the same designer is out of free sends (the box's mode is all that changed).
     await setMode(false);
     try {
-      expect(((await designer.db.rpc("my_sends")).data as { state: string }[])[0]!.state).toBe("unpaid");
-      expect((await ev("ready")).error?.message).toMatch(/read-only for you/);
+      expect(((await designer.db.rpc("my_sends")).data as { state: string }[])[0]!.state).toBe("active");
+      expect((await ev("ready")).error).toBeNull();
     } finally {
       await setMode(true);
     }
@@ -201,12 +197,7 @@ run("self-hosted mode", { timeout: 60_000 }, () => {
     // (A fresh box, with no admin yet: the CI job selfhost.yml signs up without and with the code.)
   });
 
-  it("billing endpoints aren't there; sending notifications skips Stripe and referrals; invitations aren't emailed", async () => {
-    for (const p of ["/api/billing/checkout", "/api/billing/portal", "/api/billing/refresh", "/api/billing/confirm", "/api/stripe/webhook"]) {
-      const r = await fetch(`${BASE}${p}`, { method: "POST", headers: { authorization: `Bearer ${designer.token}` } });
-      expect(r.status).toBe(404);
-      expect(((await r.json()) as { message: string }).message).toMatch(/not available in self-hosted mode/);
-    }
+  it("without SMTP, invitations aren't emailed: whoever invited is told what to pass on", async () => {
     const invitee = `mailless@${OTHER}`;
     expect((await designer.db.rpc("invite", { p_project: project, p_email: invitee, p_role: "designer" })).data).toBe("invited");
     const rowOf = async () =>
@@ -217,7 +208,6 @@ run("self-hosted mode", { timeout: 60_000 }, () => {
     for (let i = 0; i < 5 && (await rowOf()).email_status === "queued"; i++) {
       const r = await fetch(`${BASE}/api/notify`, { method: "POST", headers: { "x-codesignflo-secret": SECRET } });
       expect(r.status).toBe(200);
-      expect(((await r.json()) as { seats: number }).seats).toBe(0);
     }
     const row = await rowOf();
     expect(row.email_status).toBe("failed");

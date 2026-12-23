@@ -8,7 +8,7 @@ export type Context = {
   user: { name: string | null } | null;
   savedSecret: string | null;
   /** The CoDesignFlo service (null: local mode only) and the saved sign-in, if any. */
-  service: { url: string; anon: string; web: string; mode?: "cloud" | "selfhost" } | null;
+  service: { url: string; anon: string; web: string; mode?: "selfhost" } | null;
   serviceSession: string | null;
   figmaUserId: string | null;
   /** The panel was folded down to its header last time. */

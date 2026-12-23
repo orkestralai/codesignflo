@@ -7,7 +7,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { createClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { listen, requestBase } from "../mcp/server.ts";
+import { listen } from "../mcp/server.ts";
 
 const env = (() => {
   try {
@@ -49,31 +49,6 @@ run("hosted MCP: sign-in and tools", { timeout: 30_000 }, () => {
     const body = (await r.json()) as { version: string; download: string };
     expect(body.version).toMatch(/^\d+\.\d+\.\d+/);
     expect(body.download).toMatch(/\/plugin\.zip$/);
-  });
-
-  it("on a deployment with several addresses, the sign-in metadata names the one the client used", async () => {
-    const other = listen(
-      { base: "https://codesignflo.vercel.app", baseFromRequest: true, web: "http://localhost:3317", supabaseUrl: env.url!, anonKey: env.anon!, serviceKey: env.service!, cli: "codesignflo", cliEnv: {} },
-      PORT + 1,
-    );
-    try {
-      const at = (host: string, path: string, init: RequestInit = {}) =>
-        fetch(`http://localhost:${PORT + 1}${path}`, { ...init, headers: { ...(init.headers as object), "x-forwarded-host": host } });
-      for (const host of ["codesignflo.com", "codesignflo.vercel.app"]) {
-        const pr = (await (await at(host, "/.well-known/oauth-protected-resource")).json()) as { resource: string; authorization_servers: string[] };
-        expect(pr).toMatchObject({ resource: `https://${host}/mcp`, authorization_servers: [`https://${host}`] });
-        const as = (await (await at(host, "/.well-known/oauth-authorization-server")).json()) as { issuer: string; token_endpoint: string };
-        expect(as).toMatchObject({ issuer: `https://${host}`, token_endpoint: `https://${host}/token` });
-        const denied = await at(host, "/mcp", { method: "POST", body: "{}" });
-        expect(denied.headers.get("www-authenticate")).toContain(`https://${host}/.well-known/oauth-protected-resource`);
-      }
-    } finally {
-      other.close();
-    }
-    const req = (h: Record<string, string>) => ({ headers: h }) as unknown as Parameters<typeof requestBase>[0];
-    expect(requestBase(req({ host: "codesignflo.com" }))).toBe("https://codesignflo.com");
-    expect(requestBase(req({ host: "x", "x-forwarded-host": "Codesignflo.com, proxy.internal" }))).toBe("https://codesignflo.com");
-    for (const bad of ["evil.com/x", "a b.com", "localhost", "evil.com@x.y", ""]) expect(requestBase(req({ host: bad }))).toBeNull();
   });
 
   it("without a sign-in, only a bare tools/list answers (with read/write hints); initialize, tool calls and batches get 401", async () => {

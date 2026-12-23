@@ -1,6 +1,6 @@
 // The footer (adapted from OrkestralAI's) and the legal pages: privacy policy, terms and impressum. CoDesignFlo
-// is run by OrkestralAI UG; the impressum is OrkestralAI's, the policy and terms are OrkestralAI's adapted to
-// what CoDesignFlo does and stores. Have them reviewed before relying on them.
+// is run by OrkestralAI UG; the impressum is OrkestralAI's, the policy and terms cover this website
+// and the open-source software (nothing is hosted here: a team's projects are on its own server). Have them reviewed before relying on them.
 
 import { logoSvg } from "./logo.ts";
 
@@ -15,7 +15,7 @@ export const LEGAL_TITLES: Record<LegalPage, string> = {
 };
 
 const CONTACT = "contact@orkestralai.com";
-const UPDATED = "Last updated: December 1st, 2026";
+const UPDATED = "Last updated: December 23rd, 2026";
 const mail = `<a href="mailto:${CONTACT}">${CONTACT}</a>`;
 
 /** The public site's GitHub repository (the header's GitHub link). */
@@ -31,13 +31,12 @@ export function siteHeaderHtml(): string {
     <span class="grow"></span>
     <nav class="lp-top-nav" aria-label="Main">
     <a href="#how" data-scroll="how" class="lp-nav">How it works</a>
-    <a href="#selfhost" data-scroll="selfhost" class="lp-nav lp-nav-wide">Self-host</a>
+    <a href="#open-source" data-scroll="open-source" class="lp-nav lp-nav-wide">Open source</a>
     <a href="#start" data-scroll="start" class="lp-nav">Get started</a>
-    <a href="#pricing" data-scroll="pricing" class="lp-nav">Pricing</a>
-    <a href="${REPO_URL}" target="_blank" rel="noopener" class="lp-nav lp-nav-wide">GitHub</a>
-    <a href="#/docs/designers" class="lp-nav">Docs</a>
+    <a href="/compare" class="lp-nav lp-nav-wide">Compare</a>
+    <a href="#/docs/overview" class="lp-nav">Docs</a>
     </nav>
-    <a href="#/signin" class="lp-button lp-small">Sign in</a>
+    <a href="${REPO_URL}" target="_blank" rel="noopener" class="lp-button lp-small">GitHub</a>
   </header>`;
 }
 
@@ -100,12 +99,12 @@ export function footerHtml(): string {
       <ul>
         <li><a href="#/" data-scroll="how">How it works</a></li>
         <li><a href="#/" data-scroll="start">Get started</a></li>
-        <li><a href="#/" data-scroll="pricing">Pricing</a></li>
+        <li><a href="#/docs/self-hosting">Run your own server</a></li>
         <li><a href="/compare">Compare</a></li>
         <li><a href="#/docs/designers">Docs for designers</a></li>
         <li><a href="#/docs/developers">Docs for developers</a></li>
         <li><a href="#/" data-scroll="faq">Good to know</a></li>
-        <li><a href="#/signin">Sign in</a></li>
+        <li><a href="${REPO_URL}" target="_blank" rel="noopener">GitHub</a></li>
       </ul>
     </nav>
     <nav aria-label="Connect">
@@ -114,7 +113,13 @@ export function footerHtml(): string {
         <li><a href="mailto:${CONTACT}">Contact us</a></li>
         <li><a href="https://x.com/orkestralai" target="_blank" rel="noreferrer">Twitter/X</a></li>
         <li><a href="https://linkedin.com/company/orkestral-ai" target="_blank" rel="noreferrer">LinkedIn</a></li>
-        <li><a href="https://orkestralai.com" target="_blank" rel="noreferrer">OrkestralAI</a></li>
+      </ul>
+    </nav>
+    <nav aria-label="Also by OrkestralAI">
+      <p class="lp-footer-head">Also by OrkestralAI</p>
+      <ul>
+        <li><a href="https://www.orkestralai.com/" rel="noopener">OrkestralAI</a></li>
+        <li><a href="https://theneverending.games/" rel="noopener">theNeverEnding.games</a></li>
       </ul>
     </nav>
     <nav aria-label="Legal">
@@ -156,79 +161,57 @@ function privacy(): string {
     "Privacy",
     "Policy",
     `<p class="lp-muted">${UPDATED}</p>
-    <p>This policy explains what CoDesignFlo (the website at codesignflo.com, its Figma plugin, its command-line tool and the service they use) collects, why, on what legal basis, who receives it, how long it's kept, and your rights.</p>
+    <p>This policy explains what the website codesignflo.com collects, why, on what legal basis, who receives it, how long it's kept, and your rights. It also says what the CoDesignFlo software (the Figma plugin, the command-line tool and the server) does with data when your team runs it.</p>
     <h2>1. Who is responsible</h2>
-    <p>The controller under the EU General Data Protection Regulation (GDPR) is ${CONTROLLER}. Contact: ${mail}.</p>
-    <h2>2. Information we collect</h2>
+    <p>The controller for this website under the EU General Data Protection Regulation (GDPR) is ${CONTROLLER}. Contact: ${mail}.</p>
+    <h2>2. The software you run yourself</h2>
     ${list([
-      "<b>Your account:</b> when you sign in with Figma, Google or GitHub, your email address, your name as those services give it, and an identifier from them; with your email (a password or a sign-in link), your email address, and your password stored only as a one-way hash we can't read back. We never see your password for Figma, Google or GitHub.",
-      "<b>Your projects:</b> each project's name and members (with their roles), the link to its repository (its first commit and folder, not its code), its settings, and its history: what designers and developers did (claimed, sent to dev, implemented, reviewed), who did it and when.",
-      "<b>What Live shows:</b> when a developer syncs, the command-line tool renders the app's Storybook on their own machine and uploads what Live needs: the layout and text of its components and pages, their styles and tokens, which files and stories they come from, the app's images and a screenshot of each page. The app's source code is never uploaded.",
-      "<b>Designs:</b> the proposals designers send from Figma, as layers and changes, for the developer's coding agent to implement.",
-      "<b>Billing:</b> for whoever pays, the designer seats they pay for (the email addresses they add, including people who haven't signed up yet), and the subscription's state from Stripe. Card details go to Stripe only; we never see them.",
-      "<b>Referrals:</b> who invited whom (by link or project invitation), whether the invited designer's payments qualify, the credits given, and, to stop self-referrals, the fingerprint Stripe gives the card or account that paid (an identifier, never the card's number). We keep the emails and Figma accounts that have paid before, so only people new to CoDesignFlo count.",
-      "<b>How CoDesignFlo performs (telemetry):</b> what failed and where in CoDesignFlo, how long each step took, which versions and browser ran, and where Live differs from the app, by kind and size. Only structure and numbers, not your app's words, names or pictures, unless your project's developers choose to share content in the project's settings.",
-      "<b>What you agreed to:</b> that you agreed to the Terms and this Privacy policy (which version, when, and whether on the website or from the plugin, the CLI or a coding agent), and whether you want product news by email, with each change of mind.",
-      "<b>Website visits (only with your consent):</b> a count of page views by Vercel Web Analytics and ship-or-die.com, see section 7; and, if you then create an account, where your first visit came from (a campaign tag such as utm_source, or the referring site's name), stored with your account.",
-      "<b>The chat assistant</b> on the home page, which answers questions about CoDesignFlo: when the page loads, the assistant's script and settings come from orkestralai.com (OrkestralAI's own website), which sees your IP address and the page's address. Only if you open the chat: a random visitor identifier the chat window keeps on orkestralai.com, and the messages you write and the answers. The answers are generated by an AI model that Ollama runs in its cloud, so your messages are sent to Ollama for that. Don't write personal or confidential information in it. It isn't shown to anyone signed in.",
-      "<b>Technical information:</b> when the Figma plugin was last open in a file (so a sync can wait for it), and what our hosting providers log when you use a website or an API (IP address, browser, time), kept for a short time for security.",
+      "CoDesignFlo is open source and runs on your team's own server. Accounts, projects, designs, images and history are stored there. The Figma plugin and the command-line tool talk to that server, not to us, and we have no access to it.",
+      "Whoever runs the server decides who gets in, how long data is kept and how it's protected, and is responsible for it under data protection law.",
+      "The server keeps technical records of how CoDesignFlo performs (what failed, how long steps took, which versions ran). They stay on that server and aren't sent to us. A developer can turn them off for the command-line tool (<code>CODESIGNFLO_TELEMETRY=off</code>).",
+      "Emails a team's server sends load the CoDesignFlo logo from codesignflo.com, so our hosting provider sees the reader's IP address if their email program loads images.",
+      "Downloading the software is between you and where you get it (GitHub, npm), under their own privacy policies.",
     ])}
-    <h2>3. Why we use it, and on what legal basis</h2>
+    <h2>3. What this website collects</h2>
     ${list([
-      "<b>To provide CoDesignFlo</b> (your account, projects, Live, designs, sign-in, the emails a project needs such as invitations, and billing): performance of our contract with you, Art. 6(1)(b) GDPR.",
-      "<b>To keep it secure and working, and to improve it</b> (security logs, abuse prevention, telemetry, activity notifications you can turn off): our legitimate interests in a secure, reliable service, Art. 6(1)(f) GDPR.",
-      "<b>To answer your questions in the chat assistant</b>: our legitimate interest in answering questions about CoDesignFlo, and steps you ask for before a contract, Art. 6(1)(f) and (b) GDPR. Its visitor identifier is stored only once you open the chat, because the chat you asked for needs it (§ 25(2) no. 2 TDDDG).",
-      "<b>To keep a record of what you agreed to</b> (the Terms and this policy, product news): legal obligations and our legitimate interest in being able to show it, Art. 6(1)(c) and (f) GDPR.",
-      "<b>To send product news and offers by email</b>, only if you asked for them: your consent, Art. 6(1)(a) GDPR, which you can withdraw at any time (write to us, or use the link in any such email).",
-      "<b>To count website visits, and to know which sites and campaigns bring new accounts</b>: your consent, Art. 6(1)(a) GDPR, which you can withdraw at any time (\"Cookie settings\" in the footer).",
-      "<b>To keep invoices and accounting records</b>: legal obligations, Art. 6(1)(c) GDPR.",
+      "<b>Visits (only with your consent):</b> a count of page views by Vercel Web Analytics and ship-or-die.com, see section 6.",
+      "<b>The chat assistant</b> on the home page, which answers questions about CoDesignFlo: when the page loads, the assistant's script and settings come from orkestralai.com (OrkestralAI's own website), which sees your IP address and the page's address. Only if you open the chat: a random visitor identifier the chat window keeps on orkestralai.com, and the messages you write and the answers. The answers are generated by an AI model that Ollama runs in its cloud, so your messages are sent to Ollama for that. Don't write personal or confidential information in it.",
+      "<b>Emails you send us:</b> your address and what you write.",
+      "<b>Technical information:</b> what our hosting provider logs when you open a page (IP address, browser, time), kept for a short time for security.",
     ])}
-    <h2>4. Your projects' data</h2>
+    <p>The website has no accounts and sells nothing.</p>
+    <h2>4. Why we use it, and on what legal basis</h2>
     ${list([
-      "A project's data is visible to that project's members only, as their role allows (designers, developers, admins).",
-      "You are responsible for the content you put in your projects and the apps you connect. For personal data in your projects, we process it on your behalf to provide the service.",
-      "We don't access, use or disclose your projects' data except as needed to provide the service, or as described here.",
-      "A project's owner can delete the project with its history, proposals and Live versions at any time; your Figma file and your code stay as they are.",
+      "<b>To show you the website and keep it secure</b> (hosting logs): our legitimate interest in a secure, reliable website, Art. 6(1)(f) GDPR.",
+      "<b>To answer your questions, by email or in the chat assistant</b>: our legitimate interest in answering questions about CoDesignFlo, Art. 6(1)(f) GDPR. The chat's visitor identifier is stored only once you open the chat, because the chat you asked for needs it (§ 25(2) no. 2 TDDDG).",
+      "<b>To count website visits</b>: your consent, Art. 6(1)(a) GDPR, which you can withdraw at any time (\"Cookie settings\" in the footer).",
     ])}
-    <h2>5. Signing in with Google</h2>
+    <h2>5. Who receives it</h2>
     ${list([
-      "If you sign in with Google, we receive from Google only your name, your email address and your profile picture (the scopes openid, email and profile). We use them only to create your account, sign you in and show who you are to the people in your projects.",
-      "We don't sell Google user data, use it for advertising, or use it to develop, improve or train AI or machine-learning models, and we don't transfer it to anyone except the providers that run the service (section 6) as needed to provide it.",
-      "CoDesignFlo's use and transfer of information received from Google APIs adheres to the <a href=\"https://developers.google.com/terms/api-services-user-data-policy\" target=\"_blank\" rel=\"noopener\">Google API Services User Data Policy</a>, including the Limited Use requirements.",
-      "You can remove CoDesignFlo's access at any time in your Google account (Security › Your connections to third-party apps), and ask us to delete your account (section 10).",
-    ])}
-    <h2>6. Who receives it</h2>
-    ${list([
-      "<b>Service providers</b> that run CoDesignFlo for us under data processing agreements: Supabase (database, sign-in and file storage), Vercel (website and service hosting), Stripe (payments; Stripe is also responsible on its own for payment and fraud checks) and Google (Google Workspace: sending our invitation and notification emails).",
-      "<b>Figma and GitHub</b>, only to sign you in, under their own privacy policies.",
-      "<b>ship-or-die.com</b>, only if you allow visit counting (section 7). Vercel counts visits too, as our hosting provider, only if you allow it.",
-      "<b>Product Hunt</b> (producthunt.com), <b>SaaS Hunt</b> (saashunt.site), <b>CuratedAIBox</b> (curatedaibox.com) and <b>Findly.tools</b> (findly.tools): their badges above the footer of our public pages load their images from their servers, which receive your IP address and the address of the page you're on.",
+      "<b>Vercel</b>, which hosts the website for us under a data processing agreement, and counts visits if you allow it.",
+      "<b>ship-or-die.com</b>, only if you allow visit counting.",
+      "<b>Product Hunt</b> (producthunt.com), <b>SaaS Hunt</b> (saashunt.site), <b>CuratedAIBox</b> (curatedaibox.com) and <b>Findly.tools</b> (findly.tools): their badges above the footer load their images from their servers, which receive your IP address and the address of the page you're on.",
       "<b>Ollama</b> (Ollama, Inc., United States), only if you write in the chat assistant: your messages and the conversation so far, to generate the answers.",
+      "<b>Google</b> (Google Workspace), if you write us an email.",
       "Authorities or others where the law requires it, or to protect our rights, or in connection with a merger, acquisition or sale of assets.",
     ])}
-    <p><b>Where it's processed:</b> your account and project data are stored and processed in the EU: the database and file storage with Supabase in Ireland (AWS eu-west-1), and the service with Vercel in Dublin. Emails are sent through Google's servers, Stripe processes payments in the EU and the United States, and the website's static pages are delivered from Vercel's network nearest to you.</p>
     <p>We don't sell your information. Some providers process data outside the European Economic Area, in particular in the United States. Where they do, transfers rely on the EU–US Data Privacy Framework or on the European Commission's Standard Contractual Clauses.</p>
-    <h2>7. Cookies, browser storage and visit counting</h2>
-    <p>CoDesignFlo sets no cookies. The website keeps only what it needs to work in your browser's storage: your sign-in and your choices. The fonts are served from codesignflo.com itself. Four images are not: the Product Hunt, SaaS Hunt, CuratedAIBox and Findly.tools badges above the footer of the public pages load from producthunt.com, saashunt.site, curatedaibox.com and findly.tools, which receive your IP address and the page's address (any cookies they set are under their own policies). The chat assistant on the home page loads from orkestralai.com, and stores a random visitor identifier there only once you open it. With your consent, the website also counts page views with Vercel Web Analytics and ship-or-die.com (no cookies, no identifiers; they receive the page, the referring site and campaign tags, and see your IP address), and remembers where your visit came from until you create an account. See <a href="/cookies">Cookies and storage</a> for every item, and change your choice any time with <a href="/cookies" data-consent-open>Cookie settings</a>.</p>
+    <h2>6. Cookies, browser storage and visit counting</h2>
+    <p>codesignflo.com sets no cookies. It keeps your choice about visit counting in your browser's storage. The fonts are served from codesignflo.com itself. Four images are not: the Product Hunt, SaaS Hunt, CuratedAIBox and Findly.tools badges above the footer (any cookies they set are under their own policies). With your consent, the website also counts page views with Vercel Web Analytics and ship-or-die.com (no cookies, no identifiers; they receive the page, the referring site and campaign tags, and see your IP address). See <a href="/cookies">Cookies and storage</a> for every item, and change your choice any time with <a href="/cookies" data-consent-open>Cookie settings</a>.</p>
+    <h2>7. If you had an account on codesignflo.com</h2>
+    <p>Until December 2026 codesignflo.com also hosted projects, with accounts. That service is closed, and nobody can sign in to it. What it stored (accounts, projects, designs and their history) is still held in its database, with Supabase in Ireland, and isn't used for anything any more. Write to ${mail} to get a copy of your data or to have it deleted.</p>
     <h2>8. How long we keep it</h2>
     ${list([
-      "Account and project data: while your account or the project exists. When you ask us to delete your account, we erase its data within 30 days, except what other members of a shared project still need (such as the history of what you did there) and what the law requires us to keep.",
-      "Telemetry: 90 days.",
-      "Where your first visit came from (with your consent): while your account exists. Visit counts: as aggregate numbers, without identifiers.",
-      "What you agreed to: while your account exists, and afterwards as long as we may need to show it (up to 3 years).",
-      "Invoices and accounting records: as long as German commercial and tax law requires (up to 10 years).",
-      "Hosting and security logs: as briefly as our providers allow, usually days to weeks.",
+      "Visit counts: as aggregate numbers, without identifiers.",
       "Chat assistant conversations and their visitor identifier: 90 days, then deleted. Write to us to have yours deleted sooner.",
+      "Emails: as long as we need them to answer you, and as long as the law requires.",
+      "Hosting logs: as briefly as our provider allows, usually days to weeks.",
     ])}
-    <h2>9. Security</h2>
-    <p>We take reasonable measures to protect your information from unauthorized access and disclosure: everything travels encrypted, each project's data is reachable only by its members, and pictures are kept in private storage. No method of transmission or storage is 100% secure, so we cannot guarantee absolute security.</p>
-    <h2>10. Your rights</h2>
-    <p>You have the right to access your personal data, to have it corrected or deleted, to restrict its processing, to receive it in a portable format, and to object to processing based on our legitimate interests. Where we rely on your consent, you can withdraw it at any time without affecting what was done before. Developers can turn telemetry off for their command-line tool (<code>CODESIGNFLO_TELEMETRY=off</code>). To exercise your rights, write to ${mail}. You can also complain to a data protection supervisory authority, for example the Berlin Commissioner for Data Protection and Freedom of Information.</p>
-    <h2>11. Children</h2>
-    <p>CoDesignFlo is a tool for professionals and isn't meant for anyone under 16.</p>
-    <h2>12. Changes to this policy</h2>
-    <p>We may update this policy to reflect changes in CoDesignFlo or for legal reasons. The updated policy is posted here with its date.</p>
-    <h2>13. Contact</h2>
+    <h2>9. Your rights</h2>
+    <p>You have the right to access your personal data, to have it corrected or deleted, to restrict its processing, to receive it in a portable format, and to object to processing based on our legitimate interests. Where we rely on your consent, you can withdraw it at any time without affecting what was done before. To exercise your rights, write to ${mail}. You can also complain to a data protection supervisory authority, for example the Berlin Commissioner for Data Protection and Freedom of Information. For data on a team's own CoDesignFlo server, ask whoever runs it.</p>
+    <h2>10. Changes to this policy</h2>
+    <p>We may update this policy to reflect changes in the website or for legal reasons. The updated policy is posted here with its date.</p>
+    <h2>11. Contact</h2>
     <p>For questions or requests about this policy or your information: ${mail}.</p>`,
   );
 }
@@ -241,31 +224,26 @@ function cookies(): string {
     "Cookies and",
     "storage",
     `<p class="lp-muted">${UPDATED}</p>
-    <p><b>CoDesignFlo sets no cookies.</b> The website keeps a few things in your browser's local storage so it works, loads its fonts from codesignflo.com itself, and counts visits only if you allow it. The chat assistant on the home page stores something only once you open it. Here is everything, and you can change your choice any time: <a href="/cookies" data-consent-open>Cookie settings</a>.</p>
+    <p><b>codesignflo.com sets no cookies.</b> The website keeps your choice about visit counting in your browser's local storage, loads its fonts from codesignflo.com itself, and counts visits only if you allow it. The chat assistant on the home page stores something only once you open it. Here is everything, and you can change your choice any time: <a href="/cookies" data-consent-open>Cookie settings</a>.</p>
     <h2>Stored in your browser</h2>
     <div class="lp-table"><table><tr><th>Name</th><th>Where</th><th>What for</th><th>How long</th><th>Type</th></tr>
-    ${row("sb-…-auth-token", "Local storage, codesignflo.com", "Keeps you signed in", "Until you sign out", "Strictly necessary")}
     ${row("cdf.consent", "Local storage, codesignflo.com", "Remembers your choice about visit counting", "Until you change it or clear your browser", "Strictly necessary")}
-    ${row("cdf.agent", "Local storage, codesignflo.com", "Remembers which coding agent's setup you looked at", "Until you clear your browser", "Functional, set when you choose")}
-    ${row("cdf.source", "Local storage, codesignflo.com", "Remembers where your first visit came from (a campaign tag or the referring site's name), recorded with your account if you create one", "Until you sign in, or withdraw consent", "Only with your consent")}
-    ${row("cdf.ref", "Local storage, codesignflo.com", "Remembers the referral link you opened, so your new account counts as invited by them", "Until you sign in", "Functional, set when you open a referral link")}
     </table></div>
     <h2>Only with your consent</h2>
     <div class="lp-table"><table><tr><th>Service</th><th>What it does</th><th>What it receives</th><th>Stores</th></tr>
-    <tr><td>Vercel Web Analytics (Vercel, our hosting provider), from codesignflo.com itself</td><td>Counts page views of the public pages (home, docs, legal), for visitors not signed in</td><td>The page, the referring site, campaign tags (utm), your browser, device type and country, and your IP address, which it doesn't store: it tells visitors apart within a day by a hash that changes every day</td><td>Nothing: no cookies, no identifiers</td></tr>
+    <tr><td>Vercel Web Analytics (Vercel, our hosting provider), from codesignflo.com itself</td><td>Counts page views</td><td>The page, the referring site, campaign tags (utm), your browser, device type and country, and your IP address, which it doesn't store: it tells visitors apart within a day by a hash that changes every day</td><td>Nothing: no cookies, no identifiers</td></tr>
     <tr><td>ship-or-die.com</td><td>Counts page views (a startup competition's traffic check)</td><td>The page, the referring site, campaign tags (utm), and your IP address</td><td>Nothing: no cookies, no identifiers. It also skips browsers that send Global Privacy Control.</td></tr>
     </table></div>
     <h2>Only when you open the chat</h2>
     <div class="lp-table"><table><tr><th>Service</th><th>What it does</th><th>What it receives</th><th>Stores</th></tr>
-    <tr><td>orkestralai.com (OrkestralAI, who run CoDesignFlo)</td><td>The chat assistant on the home page, answering questions about CoDesignFlo with an AI model that Ollama runs in its cloud. Its script and settings load with the home page, for visitors not signed in.</td><td>On page load: your IP address and the page's address. In the chat: your messages, which are sent to Ollama (United States) to generate the answers and kept for 90 days.</td><td>Nothing until you open the chat. Then a random visitor identifier, in local storage and IndexedDB on orkestralai.com, until you clear your browser (strictly necessary for the chat you opened).</td></tr>
+    <tr><td>orkestralai.com (OrkestralAI, who run CoDesignFlo)</td><td>The chat assistant on the home page, answering questions about CoDesignFlo with an AI model that Ollama runs in its cloud. Its script and settings load with the home page.</td><td>On page load: your IP address and the page's address. In the chat: your messages, which are sent to Ollama (United States) to generate the answers and kept for 90 days.</td><td>Nothing until you open the chat. Then a random visitor identifier, in local storage and IndexedDB on orkestralai.com, until you clear your browser (strictly necessary for the chat you opened).</td></tr>
     </table></div>
     <h2>Elsewhere</h2>
     ${list([
-      "<b>Signing in</b> with Figma, Google or GitHub happens on their websites, with their own cookies.",
-      "<b>Paying</b> happens on Stripe's checkout and billing pages, with Stripe's own cookies (used for payments and fraud prevention).",
-      "<b>The Product Hunt, SaaS Hunt, CuratedAIBox and Findly.tools badges</b> above the footer of the public pages load from producthunt.com, saashunt.site, curatedaibox.com and findly.tools, which receive your IP address and the page's address; any cookies they set are under their own policies.",
-      "<b>The Figma plugin</b> keeps your sign-in in Figma's plugin storage on your device.",
-      "<b>The command-line tool</b> keeps your sign-in in a file in your home folder.",
+      "<b>The Product Hunt, SaaS Hunt, CuratedAIBox and Findly.tools badges</b> above the footer load from producthunt.com, saashunt.site, curatedaibox.com and findly.tools, which receive your IP address and the page's address; any cookies they set are under their own policies.",
+      "<b>Your team's own CoDesignFlo server</b> keeps your sign-in in your browser's local storage at its own address.",
+      "<b>The Figma plugin</b> keeps your sign-in to that server in Figma's plugin storage on your device.",
+      "<b>The command-line tool</b> keeps your sign-in to that server in a file in your home folder.",
     ])}
     <p>More in the <a href="/privacy">privacy policy</a>.</p>`,
   );
@@ -277,54 +255,29 @@ function terms(): string {
     "Terms and",
     "Conditions",
     `<p class="lp-muted">${UPDATED}</p>
-    <p>Welcome to CoDesignFlo, a service of OrkestralAI. By accessing or using CoDesignFlo (its website, Figma plugin, command-line tool and service) you agree to be bound by these terms. Please read them carefully.</p>
-    <h2>1. Acceptance of terms</h2>
-    <p>By using CoDesignFlo, you agree to comply with and be legally bound by these terms and all applicable laws and regulations. If you do not agree with any part of them, you must not use CoDesignFlo.</p>
-    <h2>2. The service</h2>
+    <p>These terms cover the website codesignflo.com, run by OrkestralAI, and say how they relate to the open-source CoDesignFlo software: the Figma plugin, the command-line tool and the server.</p>
+    <h2>1. The website</h2>
+    <p>The website describes CoDesignFlo and documents it. It's free to use, has no accounts and hosts no projects.</p>
+    <h2>2. The software</h2>
     ${list([
-      "Keep a Figma copy of your app (Live) in step with its code, rendered from its Storybook.",
-      "Let designers propose changes in Figma and send them to the developers.",
-      "Give developers' coding agents those proposals as instructions, through CoDesignFlo's MCP server and command-line tool, and record when the code implements them.",
-      "Collaborate on projects with the people you invite.",
+      "CoDesignFlo is software your team runs on its own server. There's nothing to buy: no plans, seats or limits.",
+      `Your use of it is governed by the licences in <a href="${REPO_URL}" target="_blank" rel="noopener">its repository</a>, not by these terms. The Figma plugin, the command-line tool and the core engine are under the MIT licence. The server and its setup are under the Functional Source License (FSL-1.1-ALv2): free for your own use, not for offering a competing service, and Apache 2.0 two years after each release.`,
+      "You run your server yourself: its security, backups, updates, users and the data on it are up to you.",
+      "Your code, designs and content stay yours. The software sends none of them to us.",
     ])}
-    <h2>3. Plans and payment</h2>
-    ${list([
-      "Developers use CoDesignFlo for free. Designers need a designer seat: €25 a month per seat, VAT included, billed monthly through Stripe. A seat belongs to one person (their email) and can be used in any project. It can be paid by that person or by someone else on their behalf. Businesses in the EU outside Germany with a valid VAT ID are invoiced the same amount without VAT (reverse charge). Launch offer: subscriptions started by 15 December 2026 pay €15 a month per seat, VAT included, for their first 6 months, then €25, for the first 1,000 designer seats (first come, counted when the subscription starts; a subscription gets it only when there's a place for each of its seats).",
-      "Every designer gets 5 free sends to developers (each Ready for dev or new design is one, re-sends included), with no time limit. After that, a designer without a seat can keep using CoDesignFlo, but designs they send to developers wait until they have a seat. Nothing is deleted.",
-      "Whoever pays can add or remove seats at any time; changes are prorated. You can cancel at any time from Billing; the subscription then ends at the end of the period already paid.",
-      "We may offer CoDesignFlo for free to some people or organizations at our discretion.",
-    ])}
-    <h2>4. Referrals</h2>
-    ${list([
-      "Anyone with a CoDesignFlo account, designer or developer, can invite designers through their personal link or code (in Billing) or by inviting them to a project as designers. Only people new to CoDesignFlo count: a link counts for a new account that never had a subscription or a paid seat; a code typed in Billing, for any account that never had one. We may also give out codes for promotions, under the same rules. Each designer counts for the first person who invited them only.",
-      "The invited designer's second month is free: after their first paid month, one month of their seat is credited to whoever pays it.",
-      "Whoever invited them gets one month free when the invited designer's second month starts (their first renewal), as a credit on their next invoice. At most 3 free months per person, in total. Free months are taken off your invoices only after you've paid your own first month; until then they wait as a credit, and expire 12 months after they're earned.",
-      "No self-referral: inviting yourself, paying the invited designer's seat yourself or with the same Stripe account or card earns nothing. A refund or a payment dispute before the inviter's free month voids the referral. Accounts on our free list never count.",
-      "Credits have no cash value. We may void referrals and credits that abuse these rules, and change or end the referral program for the future.",
-    ])}
-    <h2>5. Your responsibilities</h2>
-    ${list([
-      "You are responsible for the content you put in CoDesignFlo and for the apps and files you connect to it, and for having the right to do so.",
-      "You must not use CoDesignFlo for any unlawful, harmful or abusive activity, or to interfere with the service or other users.",
-      "You must not use CoDesignFlo to create, store or share sexual or intimate imagery of anyone without their consent, including AI-generated imagery, or any sexual content involving minors. We remove such content and close the accounts involved.",
-      "You are responsible for keeping your accounts and your coding agent's access secure.",
-    ])}
-    <h2>6. Intellectual property</h2>
-    ${list([
-      "CoDesignFlo, its content and its trademarks, except what users create, belong to OrkestralAI or its licensors.",
-      "You keep ownership of your code, designs and content. You grant OrkestralAI a license to store, process and display them as needed to provide CoDesignFlo to you and the members of your projects.",
-    ])}
-    <h2>7. Privacy</h2>
-    <p>Your privacy matters to us. Please read our <a href="/privacy">privacy policy</a> to understand how we collect, use and protect your information.</p>
-    <h2>8. Limitation of liability</h2>
-    <p>CoDesignFlo is provided "as is" and "as available". We do not guarantee that it will be error-free or uninterrupted, or that Live will match your app exactly. To the fullest extent permitted by law, OrkestralAI and its affiliates are not liable for any indirect, incidental or consequential damages arising from your use of CoDesignFlo.</p>
-    <h2>9. Third-party services</h2>
+    <h2>3. Fair use of the website</h2>
+    <p>You must not use the website or its chat assistant for anything unlawful, harmful or abusive, or try to disrupt them. The chat assistant's answers are generated by AI and can be wrong: check the docs before relying on them.</p>
+    <h2>4. Intellectual property</h2>
+    <p>The website's content and the CoDesignFlo name and logo belong to OrkestralAI or its licensors. The software's licences say what you may do with the code; they don't cover the name and logo.</p>
+    <h2>5. Privacy</h2>
+    <p>Our <a href="/privacy">privacy policy</a> explains what the website collects, and what happens with data left from the hosted service, which is closed.</p>
+    <h2>6. Liability</h2>
+    <p>The website and the software are provided "as is", without a guarantee that they are error-free or that Live will match your app exactly. We are liable without limit for intent and gross negligence, for injury to life, body or health, and where the law makes liability mandatory. Otherwise, to the extent the law allows, OrkestralAI isn't liable for damages arising from the free use of the website.</p>
+    <h2>7. Third-party services</h2>
     <p>CoDesignFlo works with third-party services such as Figma, GitHub and coding agents. We are not responsible for their content, policies or practices.</p>
-    <h2>10. Changes to these terms</h2>
-    <p>We may update these terms from time to time. Changes will be posted on this page with the updated date. Continuing to use CoDesignFlo means you accept them.</p>
-    <h2>11. Termination</h2>
-    <p>We may suspend or end your access to CoDesignFlo, at our discretion and without notice, for conduct we believe violates these terms or harms other users or the service.</p>
-    <h2>12. Contact</h2>
+    <h2>8. Changes to these terms</h2>
+    <p>We may update these terms. Changes are posted on this page with the updated date.</p>
+    <h2>9. Contact</h2>
     <p>For questions about these terms: ${mail}.</p>`,
   );
 }
@@ -336,7 +289,7 @@ function security(): string {
     "Report a",
     "vulnerability",
     `<p class="lp-muted">${UPDATED}</p>
-    <p>We want CoDesignFlo to be safe for the designers and developers who trust it with their work. If you think you've found a security vulnerability in the Figma plugin, the command-line tool (npm <code>codesignflo</code>), the website or the service behind them, please tell us. We'll work with you to understand it and fix it quickly.</p>
+    <p>We want CoDesignFlo to be safe for the designers and developers who trust it with their work. If you think you've found a security vulnerability in the Figma plugin, the command-line tool (npm <code>@codesignflo/cli</code>), the server or this website, please tell us. We'll work with you to understand it and fix it quickly.</p>
     <h2>How to report</h2>
     ${list([
       `Email ${mail} with "Security" in the subject.`,
@@ -352,16 +305,16 @@ function security(): string {
     ])}
     <h2>In scope</h2>
     ${list([
-      "codesignflo.com and its sign-in, approval and billing pages",
-      "The CoDesignFlo service: its API, the hosted MCP server, and how it stores projects, proposals and accounts",
-      "The CoDesignFlo Figma plugin and the <code>codesignflo</code> command-line tool, including its local connection to the plugin",
+      "The CoDesignFlo server teams run themselves: its web app, sign-in and approval pages, API and MCP server, and how it stores projects, proposals and accounts",
+      "The CoDesignFlo Figma plugin and the command-line tool, including its local connection to the plugin",
+      "This website, codesignflo.com",
     ])}
     <h2>Please don't</h2>
     ${list([
-      "Access, change or delete data that isn't yours: use your own accounts and projects, and stop and tell us if you reach someone else's data.",
-      "Degrade the service (denial of service, load testing, spamming invitations or emails).",
+      "Test on someone else's server: run your own, and stop and tell us if you reach someone else's data.",
+      "Degrade this website (denial of service, load testing).",
       "Use social engineering, phishing or physical attacks against us or our users.",
-      "Report issues in Figma, GitHub, Stripe, Supabase or Vercel themselves: please report those to them.",
+      "Report issues in Figma, GitHub, Supabase or Vercel themselves: please report those to them.",
     ])}
     <p>Low-impact findings without a demonstrated security consequence (missing best-practice headers on static pages, rate limits on harmless endpoints, self-XSS, clickjacking on pages with no sensitive action) are out of scope.</p>
     <h2>Safe harbor</h2>
